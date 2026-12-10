@@ -52,4 +52,8 @@ Terms as they are used in the brief, the data and this wiki.
 | Cloudflare Worker | Cloudflare's serverless runtime. It runs JavaScript and TypeScript with a Node.js compatibility layer; it is not a full Node.js server. |
 | Streamable HTTP | The transport remote MCP servers use: a single HTTP endpoint, by convention `/mcp`. |
 | CSO | The reviewer who inspects and merges skill pull requests. |
+| PICOT | A way to state an aim: Population, Intervention (or exposure), Comparison, Outcome, Time. Used by the `picot-aims` skill. |
+| Data-quality dimension | One kind of thing that can be wrong with data, such as representation, validity or uniqueness. The `dq-dimensions` skill uses 12; see [Data Management](../Data-Management.md#the-12-dimensions). |
+| Z3 | A solver that decides whether a set of logical statements can all hold at once, and names the ones that conflict when they cannot. Used to check Domain 1 output files. |
+| SMT-LIB, `.smt2` | The standard text format for statements given to solvers such as Z3. The Domain 1 checks save their statements in it. |
 | Domain | One of the four areas of work in the hackathon. Ours is Domain 4, reporting and visualisation. |

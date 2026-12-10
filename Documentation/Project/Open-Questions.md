@@ -15,6 +15,8 @@ Things we do not know yet. When one is answered, record the answer in the [Decis
 | T7 | One skill or several (for example `sitrep`, plus a chart skill, plus a checker)? | Smaller skills are easier to test and reuse; one skill is easier to explain. | Start with one. Split only if testing shows a part is reusable on its own. |
 | T9 | How do we keep the wiki out of test runs, now that it is committed in `Documentation/`? | A baseline that can read our reference figures is not a fair reference point. | Run the baseline from the original commit. Options in [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). |
 | T8 | Who on the team owns what? | Nothing on the roadmap has an owner yet. | Assign at the next team check-in. |
+| T10 | Will Domains 2 to 4 read Domain 1's output files (`aims.json`, `dq_findings.csv`), and should they adopt the same formal check? | Decides which file formats and paths must stay stable. | Read the files where useful; adopting the check is optional. See [Formal Checks](../Data-Management/Formal-Checks.md#using-the-pattern-in-other-domains). |
+| T11 | Should the Domain 1 cleaning skill use the staged de-duplication rule on [Data Quality](../Data/Data-Quality.md#proposed-rule)? | One rule across domains gives the same record counts everywhere. | Yes, unless testing on the raw file shows it needs changing. |
 
 ## For the organisers or the CSO
 
