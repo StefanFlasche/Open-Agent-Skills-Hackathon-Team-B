@@ -28,11 +28,47 @@ What follows from that:
 - **Runs start clean.** Uncommitted files in the main checkout are ignored, apart from the skill itself.
 - **The skill is snapshotted.** The current `.agents/skills/sitrep/` is copied into the run and committed there, so each version folder records exactly the skill that produced it.
 - **The data is the committed data.** The agent reads `data-scenario-B/` from the checkout.
+- **Everything committed is in the run.** That now includes this wiki, in `Documentation/`. See the next section.
 - **Outputs are committed on the run's branch** and stay on your computer. `runs/` is git-ignored.
 - **Runs are never overwritten or deleted.** Version numbers only go up.
 - **Scripts must use relative paths**, with nothing outside the run folder.
 - **The harness is silent.** It does not explain itself, summarise the test or offer suggestions. What you see is what a real user would see.
 - **Start each run in a new chat**, so earlier context does not leak into the test.
+
+## The wiki is visible to test runs
+
+> [!WARNING]
+> Since 10 December 2026 the wiki is committed in `Documentation/` (decision D4). Every test run is a checkout of the last commit, so the agent being tested can open the wiki. Decide what to do about this before running the baseline.
+
+What a run can now read:
+
+| File | What it gives away |
+|---|---|
+| [Epi Snapshot](../Data/Epi-Snapshot.md), [Indicator Catalogue](../SitRep/Indicator-Catalogue.md) | The reference values we score against |
+| [Data Quality](../Data/Data-Quality.md), `_tools/profile_data.py`, `_tools/profile_output.txt` | The de-duplication method and every figure it produces |
+| [Analytical Pitfalls](../Data/Analytical-Pitfalls.md) | The mistakes we expect a baseline to make |
+| [Report Structure](../SitRep/Report-Structure.md), [Skill Design](Skill-Design.md) | The report we are trying to get |
+
+Why it matters:
+
+- **The baseline stops being a fair reference point.** An agent that finds the wiki can copy the answers, so the skill would look less useful than it is.
+- **Skill versions are affected in the same way.** A version could pass because the agent read the wiki, not because the skill told it what to do. A reviewer's checkout of the skill folder alone would not behave the same.
+- **The harness assumes this cannot happen.** It says no participant scripts are passed to the tested agent.
+
+Whether an agent would actually open `Documentation/` has not been tested. The task prompt points at `data-scenario-B`, but agents often look around a repository first.
+
+Options, for the team to choose (open question T9):
+
+| Option | What it involves | Trade-off |
+|---|---|---|
+| A. Test from a checkout without the wiki | Make a second clone of the repository at the original commit (`75ddb5c`, "Commit hackathon materials"), run `setup.sh` there, and do the baseline and all skill tests in that clone. The skill folder is developed or copied there. | Runs are clean and `main` stays as it is. Two folders to keep track of. Not tried yet. |
+| B. Move the wiki off `main` | Keep the wiki on its own branch or in its own repository, and remove `Documentation/` from `main`. | Runs are clean everywhere, and it matches the rule that `main` takes skill folders only. Partly reverses D4. |
+| C. Tell the agent not to read it | Add "do not read `Documentation/`" to every test prompt. | Easy, but it cannot be verified, and it changes the task wording a real user would give. |
+| D. Accept it | Run as things are and record that the wiki was visible. | No work. Baseline and versions cannot be trusted as evidence of what the skill adds. |
+
+Suggested default: A now, because it changes nothing that is already pushed, and B if the organisers say documentation does not belong on `main` (open question O6).
+
+Whichever option is chosen, check afterwards that the run did not use the wiki: search the run folder's scripts and report for `Documentation` and for wording copied from these pages.
 
 ## The prompts
 

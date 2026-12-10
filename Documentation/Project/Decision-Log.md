@@ -6,6 +6,7 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Decision | Reason | Decided by |
 |---|---|---|---|---|
+| D4 | 2026-12-10 | Move the wiki into the hackathon repository as `Documentation/` and commit it to `main`. This replaces the location in D3. | Team choice; reason not recorded. Consequence: test runs can now see the wiki, see [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). | Team |
 | D3 | 2026-12-10 | Keep a living wiki in `TeamB-Wiki/`, as a DevOps-style markdown wiki with a simple local viewer. | One place for what the team knows and has decided, readable without special tools. | Team |
 | D2 | 2026-12-10 | Host the MCP server that supports the skill on a Cloudflare Worker. | Team choice. | Team |
 | D1 | 2026-12-10 | Our skill is a reporting skill (Domain 4). The working idea is that it produces a SitRep. | Hackathon assignment; SitRep is the standard product for communicating an outbreak to decision-makers. | Team |
@@ -14,6 +15,8 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Proposal | Reason | Affects |
 |---|---|---|---|---|
+| P19 | 2026-12-10 | Domain 1 skills write to numbered folders, `outputs/01_aims/` and `outputs/02_quality/`, with the cleaning skill to follow as `outputs/03_...`. | Other domains need stable paths to read Domain 1 output, and the numbers show the order of the pipeline. | [Data Management](../Data-Management.md#output-files) |
+| P18 | 2026-12-10 | Domain 1 skills check their structured output with Z3 before writing the readable version; on a failed check no readable file is written. | The readable file then cannot disagree with what was checked, and a reader knows the stated rules held. | [Formal Checks](../Data-Management/Formal-Checks.md) |
 | P17 | 2026-12-10 | Add standalone `outbreak-nowcast` skill combining Penalized NB-GAM (`mgcv` REML), Empirical Mack Chain-Ladder, pending-test & MCAR date-blanking correction, zero-leakage retrospective validation vs 3 naive baselines, and dual real-time Cori + EpiNow2 Rt. | Resolves the reporting-delay decline fallacy (preventing naive raw-onset `Rt < 1.0` false signals) on any right-truncated surveillance extract. | [Outbreak Nowcast](../Analyses/Outbreak-Nowcast.md) |
 | P16 | 2026-12-10 | Register all skills, analysis pages, and attachments formally via `wiki-publisher --mode register`, emitting a deterministic `Documentation/_tools/wiki_registry.json` manifest verified by `check_wiki.mjs`. | Keeps `Home.md`, `Skill.md`, `Available-Skills.md`, `Analyses.md`, `.order` files, and machine-readable wiki metadata synchronized automatically. | [Available Skills](../Skill/Available-Skills.md) |
 | P15 | 2026-12-10 | Cross-check effective `Rt` with BOTH Cori (2013) sliding-window and EpiNow2 generative GP-Renewal alongside mechanistic SEIR(V)/Renewal models, calling native `EpiEstim`/`EpiNow2` when installed and honestly labeling analytical/Laplace offline fallbacks otherwise. | Gives independent delay-deconvolved (`EpiNow2`) and conjugate sliding-window (`Cori`) `Rt` triangulation while staying 100% offline-capable. | [Outbreak Forecast](../Analyses/Outbreak-Forecast.md) |

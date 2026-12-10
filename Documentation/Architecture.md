@@ -14,7 +14,7 @@ How the skill, the MCP server and the data fit together. Status: **Proposed.** T
 | Data preparation | Script that de-duplicates the line list and computes aggregates | Inside the skill (`scripts/`); reused to build the server's data | Yes, as part of the skill |
 | MCP server | A Cloudflare Worker exposing the aggregates as MCP tools | Separate folder, location to be decided | No (the pull request takes skill folders only) |
 | Aggregates | Small JSON tables with no personal data | Bundled with the Worker | No |
-| Wiki | This | `TeamB-Wiki/` | No |
+| Wiki | This | `Open-Agent-Skills-Hackathon-Team-B/Documentation/` | Not as part of the skill. It is committed to `main` of the hackathon repository (D4). |
 
 ## How they connect
 

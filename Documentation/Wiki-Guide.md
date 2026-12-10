@@ -4,7 +4,7 @@ How to view, edit and extend this wiki.
 
 ## Viewing
 
-From the `TeamB-Wiki` folder:
+From the `Documentation` folder of the hackathon repository:
 
 ```bash
 npm run setup   # once
@@ -55,10 +55,10 @@ Links to pages that do not exist yet are shown in red with a dotted underline, s
 Every number in the [Data](Data.md) section comes from one script:
 
 ```bash
-python3 -I _tools/profile_data.py ../Open-Agent-Skills-Hackathon-Team-B/data-scenario-B > _tools/profile_output.txt
+python3 -I _tools/profile_data.py ../data-scenario-B > _tools/profile_output.txt
 ```
 
-It needs `pandas` and `openpyxl`. It reads the workbooks and writes nothing to the data folder. The saved output, `_tools/profile_output.txt`, is the reference for the figures quoted in the wiki. It contains no names or record identifiers.
+Run it from the `Documentation` folder. It needs `pandas` and `openpyxl`. It reads the workbooks and writes nothing to the data folder. The saved output, `_tools/profile_output.txt`, is the reference for the figures quoted in the wiki. It contains no names or record identifiers.
 
 If the data changes, rerun the script, compare the output with the saved copy, and update the pages that quote the changed figures.
 

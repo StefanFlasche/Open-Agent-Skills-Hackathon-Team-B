@@ -15,6 +15,6 @@ What we were asked to do, what we intend to build, and how the work is tracked.
 
 | Folder | Contents | Notes |
 |---|---|---|
-| `Open-Agent-Skills-Hackathon-Team-B/` | The hackathon repository: skills in `.agents/skills/`, data in `data-scenario-B/`, test runs in `runs/` | Cloned from `WHO-Collaboratory/Open-Agent-Skills-Hackathon-Team-B`. Only skill folders are submitted. |
-| `TeamB-Wiki/` | This wiki, its viewer and the data profiling script | Not a git repository yet. |
+| `Open-Agent-Skills-Hackathon-Team-B/` | The hackathon repository: skills in `.agents/skills/`, data in `data-scenario-B/`, test runs in `runs/` | Cloned from `WHO-Collaboratory/Open-Agent-Skills-Hackathon-Team-B`. The brief says pull requests carry skill folders only. |
+| `Documentation/` (inside the repository) | This wiki, its viewer and the data profiling script | Moved here from a separate `TeamB-Wiki` folder on 10 December 2026 and committed to `main` (decision D4). Because it is committed, test runs can see it: see [Testing and Evaluation](Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). |
 | MCP server | Not created yet | Location to be decided, see [Open Questions](Project/Open-Questions.md). |
