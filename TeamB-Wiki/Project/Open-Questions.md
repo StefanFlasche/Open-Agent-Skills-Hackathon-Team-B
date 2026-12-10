@@ -1,0 +1,36 @@
+# Open Questions
+
+Things we do not know yet. When one is answered, record the answer in the [Decision Log](Decision-Log.md) and delete it here.
+
+## For the team
+
+| # | Question | Why it matters | Suggested default |
+|---|---|---|---|
+| T1 | What does the SitRep come out as: markdown, HTML, Word, PDF, slides? One format or several? | Drives the templates, the chart code and what "one or more formats" means for our entry. | Markdown with PNG charts first, because it is easy to inspect in test runs. Add a formatted version after. |
+| T2 | What is the reporting period: the last 7 days to the cut-off (22 to 28 April), or the last complete ISO week (20 to 26 April)? | Every "this period versus last period" figure depends on it. | Last 7 days to the cut-off, with cumulative totals alongside. |
+| T3 | Does our skill compute its own indicators, consume outputs from the Domain 2 and 3 skills, or both? | Decides how much analysis lives in our skill and what happens when other outputs are missing. | Compute a core set ourselves; accept other teams' outputs as optional inputs. |
+| T4 | Should the skill work without the MCP server? | Test runs and review start from a clean checkout with only the skill folder. | Yes, see proposal P8 in the [Decision Log](Decision-Log.md). |
+| T5 | Where does the MCP server code live, and is it part of what we submit? | The pull request may contain only skill folders. | A separate folder next to this wiki; referenced from the skill by URL. |
+| T6 | Who is the main reader: the national incident manager, or zone leads? | Sets the level of geographic detail and the length. | National incident manager, with a ward table as an annex. |
+| T7 | One skill or several (for example `sitrep`, plus a chart skill, plus a checker)? | Smaller skills are easier to test and reuse; one skill is easier to explain. | Start with one. Split only if testing shows a part is reusable on its own. |
+| T8 | Who on the team owns what? | Nothing on the roadmap has an owner yet. | Assign at the next team check-in. |
+
+## For the organisers or the CSO
+
+| # | Question | What we observed |
+|---|---|---|
+| O1 | Is it acceptable for a skill to call a remote MCP server that we host? | The submission rule says the pull request contains only skill folders. It does not say whether external services are allowed. |
+| O2 | Is it acceptable to load the scenario data, or aggregates of it, onto a third-party cloud service? | Names are fictional but are to be treated as real personal data. We propose aggregates only (P7). |
+| O3 | Why does the alerts sheet show 64,182 validated alerts when the line list has about 51,673 records? | The gap of about 12,500 is almost entirely in alerts dated 15 April or later. It looks like validated alerts not yet entered in the line list. See [Alerts](../Data/Alerts.md). |
+| O4 | How will Domain 4 skills be judged, and against which prompt? | We have drafted our own success criteria in [Goals and Scope](Goals-and-Scope.md) and need to check they match. |
+| O5 | Are outputs from Domains 1 to 3 available to us as inputs, and in what form? | Affects T3. |
+
+## About the data
+
+| # | Question | What we observed |
+|---|---|---|
+| Q1 | Is there a defined follow-up period for contacts? | 841 contacts are still "under follow-up" more than 14 days after their last contact, 254 of them more than 21 days. See [Contacts](../Data/Contacts.md). |
+| Q2 | Does `date_outcome` for "recovered" mean discharge, or clinical recovery? | It decides whether bed occupancy can be estimated from the line list. See [Reference Sheets](../Data/Reference-Sheets.md). |
+| Q3 | Can the antibody test tell infection from vaccination? | 108 serosurvey participants were vaccinated. See [Serosurvey](../Data/Serosurvey.md). |
+| Q4 | Why are there 46 deaths among records classified "Not a case"? | Possibly deaths from other illnesses, possibly false-negative tests. A SitRep needs a line on how these are counted. See [Line List](../Data/Line-List.md). |
+| Q5 | Is the 4,290 doses per day a fixed supply for the coming weeks too? | Every day from 24 March to 28 April has exactly 4,290 doses. See [Vaccinations](../Data/Vaccinations.md). |

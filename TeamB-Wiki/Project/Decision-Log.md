@@ -1,0 +1,28 @@
+# Decision Log
+
+One row per decision. Newest at the top of each table. "Proposed" entries are working assumptions that were made to get the wiki started; they become decisions when the team agrees, or get replaced.
+
+## Decided
+
+| # | Date | Decision | Reason | Decided by |
+|---|---|---|---|---|
+| D3 | 2026-12-10 | Keep a living wiki in `TeamB-Wiki/`, as a DevOps-style markdown wiki with a simple local viewer. | One place for what the team knows and has decided, readable without special tools. | Team |
+| D2 | 2026-12-10 | Host the MCP server that supports the skill on a Cloudflare Worker. | Team choice. | Team |
+| D1 | 2026-12-10 | Our skill is a reporting skill (Domain 4). The working idea is that it produces a SitRep. | Hackathon assignment; SitRep is the standard product for communicating an outbreak to decision-makers. | Team |
+
+## Proposed, awaiting team agreement
+
+| # | Date | Proposal | Reason | Affects |
+|---|---|---|---|---|
+| P8 | 2026-12-10 | The skill must work without the MCP server, using scripts bundled in the skill folder. The MCP server is an accelerator, not a dependency. | The pull request may contain only skill folders, test runs start from a clean checkout, and reviewers may not have network access to our Worker. | [Architecture](../Architecture.md) |
+| P7 | 2026-12-10 | The MCP server serves aggregates only. No names, no record identifiers, no row-level data. | The brief says to treat names as real personal data, and a Worker is a public endpoint. | [MCP Server](../Architecture/MCP-Server.md) |
+| P6 | 2026-12-10 | Use `createMcpHandler` from the Cloudflare Agents SDK (stateless, Streamable HTTP at `/mcp`). | It is what Cloudflare's current guide and templates use. The older `McpAgent` API is marked deprecated. | [MCP Server](../Architecture/MCP-Server.md) |
+| P5 | 2026-12-10 | Report recent trends by **reporting date** and by **alert date**, and mark the last 7 days of any onset-date curve as incomplete. | Onset-date counts for recent days are incomplete and look like a decline. | [Analytical Pitfalls](../Data/Analytical-Pitfalls.md) |
+| P4 | 2026-12-10 | De-duplicate the line list with the staged rule on [Data Quality](../Data/Data-Quality.md) before computing anything. | It gives 51,672 records against the brief's 51,673. Exact-row de-duplication leaves about 800 duplicates in. | All indicators |
+| P3 | 2026-12-10 | Weeks are ISO weeks, Monday to Sunday. The extract covers ISO week 10 (from 2 March) to the first two days of week 18. | Standard for epidemiological reporting; the data starts on a Monday. | [Indicator Catalogue](../SitRep/Indicator-Catalogue.md) |
+| P2 | 2026-12-10 | Skill name: `sitrep`. | Short, and it is the word a user would type. | [Skill Design](../Skill/Skill-Design.md) |
+| P1 | 2026-12-10 | Wiki follows Azure DevOps wiki conventions: hyphenated file names, `.order` files, parent page plus same-named folder. | "DevOps style" was the request; these conventions also render acceptably elsewhere. | [Wiki Guide](../Wiki-Guide.md) |
+
+## How to add an entry
+
+Add a row with the next number, the date, the decision in one sentence, the reason in one sentence, and who decided. If a decision replaces an earlier one, say so in the new row and strike through the old one rather than deleting it.

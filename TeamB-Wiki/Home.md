@@ -1,0 +1,57 @@
+# Team B Wiki
+
+This is the living wiki for Team B's entry in the *Open Agent Skills Hackathon* (Reusable AI for Pandemic and Epidemic Intelligence). We are building a **reporting skill that produces a Situation Report (SitRep)** for the Scenario B outbreak, supported by an **MCP server on a Cloudflare Worker**.
+
+The wiki holds what the team knows and has decided. Update it as soon as something changes; the [Wiki Guide](Wiki-Guide.md) explains how.
+
+## Status
+
+| Area | State | Where |
+|---|---|---|
+| Sample data understood and profiled | Done (first pass, 10 Dec 2026) | [Data](Data.md) |
+| SitRep structure and indicators | Proposed, needs team review | [SitRep](SitRep.md) |
+| Skill design | Proposed, nothing built yet | [Skill](Skill.md) |
+| MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
+| No-skill baseline run | **Not done. Must happen before the skill folder is created** | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
+
+Next actions are in the [Roadmap](Project/Roadmap.md). Things we have not settled are in [Open Questions](Project/Open-Questions.md).
+
+## The scenario in one paragraph
+
+The Ministry of Health of Ostloora is responding to pandemic influenza A(H5N12) in Kirmi City (about 858,000 people, 30 wards in 5 health zones). The first known case had symptom onset on 6 March 2026 in Dabel ward. A reactive vaccination campaign started on 24 March. Our data extract was taken on the morning of 29 April 2026 and covers alerts up to the end of 28 April. Full text: [Hackathon Brief](Project/Hackathon-Brief.md).
+
+## The data in one table
+
+All figures are from the processed workbook after removing duplicate records. Details and caveats: [Epi Snapshot](Data/Epi-Snapshot.md).
+
+| Measure | Value (to 28 April 2026) |
+|---|---|
+| Line list records (validated alerts) | 51,672 |
+| Confirmed cases | 8,640 |
+| Suspected cases (awaiting test) | 1,928 |
+| Ruled out ("Not a case") | 41,104 |
+| Deaths among confirmed and suspected | 120 (116 confirmed, 4 suspected) |
+| Confirmed cases admitted to hospital | 1,314 (15%) |
+| Confirmed cases reported in the last 7 days | 4,376, up 87% on the previous 7 days |
+| Test positivity, week of 20 April | 44% (was 4% in the week of 30 March) |
+| Vaccine doses given since 24 March | 154,440 (18% of the population), fixed at 4,290 per day |
+| Contacts listed | 6,354, of which 582 became cases |
+
+## Five things everyone on the team should know
+
+1. **The line list contains duplicate records that exact matching does not find.** There are 52,957 rows for about 51,673 records. See [Data Quality](Data/Data-Quality.md).
+2. **The outbreak is still growing fast.** Counting by onset date makes the last week look like a decline, but that is reporting delay. See [Analytical Pitfalls](Data/Analytical-Pitfalls.md).
+3. **Most alerts are not cases.** About 5,300 alerts a week are other illnesses, in every week. Newly reported confirmed cases only overtook that background in the last days of April.
+4. **Vaccine effectiveness cannot be read off the line list.** A crude comparison gives a nonsensical negative result because vaccination was targeted at wards and times with more cases.
+5. **Names must be treated as personal data.** They are fictional, but the brief asks us to handle them as real. Nothing with names goes into the SitRep or the MCP server.
+
+## Map of the wiki
+
+| Section | What is in it |
+|---|---|
+| [Project](Project.md) | The brief, our goals, roadmap, decisions, open questions, glossary |
+| [Data](Data.md) | Every sheet and file explained, data quality, findings, pitfalls |
+| [SitRep](SitRep.md) | What the report contains and how each indicator is defined |
+| [Skill](Skill.md) | How the agent skill is structured, tested and evaluated |
+| [Architecture](Architecture.md) | How the skill, the MCP server and the data fit together |
+| [Wiki Guide](Wiki-Guide.md) | How to view, edit and extend this wiki |
