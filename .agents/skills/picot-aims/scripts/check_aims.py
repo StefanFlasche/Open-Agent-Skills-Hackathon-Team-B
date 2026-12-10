@@ -4,8 +4,8 @@
 Usage (from the project root):
     python .agents/skills/picot-aims/scripts/check_aims.py \
         --aims outputs/01_aims/aims.json \
-        --briefing README.md \
-        --workbook data-scenario-B/raw/outbreak_data_2026-04-29.xlsx \
+        --briefing <briefing.md> \
+        --workbook <workbook.xlsx> \
         --outdir outputs/01_aims
 
 What it does
@@ -297,7 +297,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aims", required=True)
     ap.add_argument("--briefing", required=True)
-    ap.add_argument("--workbook", help="xlsx with a data_dictionary sheet; enables the column checks")
+    ap.add_argument("--workbook", help="xlsx workbook (uses data_dictionary sheet or falls back to sheet headers)")
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--root", default=".", help="project root that input paths are relative to")
     args = ap.parse_args()

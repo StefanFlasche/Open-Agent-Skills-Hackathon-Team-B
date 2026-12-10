@@ -9,8 +9,8 @@
 #   {"cols": ["a", "b"]}                   those columns, as a table
 #   {"sheet_df": true}                     the whole sheet, as a table
 #   {"ref": {"sheet": "s", "column": "c"}} the distinct values of another sheet's column
-#   {"geojson": {"path": "p", "property": "ward"}}  a property of every feature of a map file;
-#                                          with "property": ["ward", "health_zone"], pairs "a|b"
+#   {"geojson": {"path": "p", "property": "area"}}  a property of every feature of a map file;
+#                                          with "property": ["area", "region"], pairs "a|b"
 #   {"dictionary_columns": true}           the columns the data dictionary lists for the sheet
 #   {"wb": true}                           the whole workbook as read by dq_read()
 #   {"count_rows": true} or {"count_rows": "sheet"}   the number of rows of a sheet
@@ -35,6 +35,13 @@ spec <- fromJSON(args[1], simplifyVector = FALSE)
 outdir <- dirname(args[1])
 wb <- dq_read(spec$context$workbook)
 dict <- wb$text[["data_dictionary"]]
+sheet_dict_cols <- function(sheet) {
+  if (!is.null(dict) && ncol(dict) >= 2) {
+    cs <- na.omit(dict[[2]][dict[[1]] == sheet])
+    if (length(cs) > 0) return(as.character(cs))
+  }
+  names(wb$text[[sheet]])
+}
 identifying <- vapply(Filter(function(c) c$kind %in% c("id", "name") || isTRUE(c$identifying),
                              spec$columns), function(c) c$column, "")
 
@@ -53,7 +60,7 @@ resolve <- function(a, sheet, column = NULL) {
     return(vapply(g$features, function(f) paste(vapply(pr, function(p) as.character(f$properties[[p]]), ""),
                                                 collapse = "|"), ""))
   }
-  if (isTRUE(a[["dictionary_columns"]])) return(na.omit(dict[[2]][dict[[1]] == sheet]))
+  if (isTRUE(a[["dictionary_columns"]])) return(sheet_dict_cols(sheet))
   if (isTRUE(a[["wb"]])) return(wb)
   sh <- function(z) if (!is.null(z[["sheet"]])) wb$text[[z[["sheet"]]]] else df
   if (!is.null(a[["count_rows"]])) return(if (isTRUE(a[["count_rows"]])) nrow(df) else nrow(wb$text[[a[["count_rows"]]]]))
@@ -72,7 +79,7 @@ resolve <- function(a, sheet, column = NULL) {
 expand <- function(ck) {
   fe <- ck[["for_each"]]
   if (is.null(fe)) return(list(ck))
-  cols <- if (identical(fe, "all")) na.omit(dict[[2]][dict[[1]] == ck$sheet]) else unlist(fe)
+  cols <- if (identical(fe, "all")) sheet_dict_cols(ck$sheet) else unlist(fe)
   lapply(cols, function(cl) { k <- ck; k$id <- paste0(ck$id, ":", cl); k$columns <- list(cl)
                               k$for_each <- NULL; k$column <- cl; k })
 }

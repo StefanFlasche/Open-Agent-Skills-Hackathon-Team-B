@@ -69,7 +69,8 @@ may not. The reason is required.
 - T lies between `study_start` and `data_end`. An intervention with a
   `start` date starts inside T, with time before it.
 - P and O each name at least one sheet and column. Every sheet and column
-  named exists in the workbook's `data_dictionary` sheet.
+  named exists in the workbook's `data_dictionary` sheet (or in its sheet
+  headers if no `data_dictionary` sheet is present).
 - `input_file` exists, and obeys any constraint whose
   `applies_to_domains` includes the aim's domain.
 - Ids are unique. No two aims have identical PICOT.

@@ -66,8 +66,21 @@ def day(s):
 def read_dictionary(path):
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True)
-    pairs = [(str(r[0]).strip(), str(r[1]).strip())
-             for r in wb["data_dictionary"].iter_rows(min_row=2, values_only=True) if r[0] and r[1]]
+    if "data_dictionary" in wb.sheetnames:
+        pairs = [(str(r[0]).strip(), str(r[1]).strip())
+                 for r in wb["data_dictionary"].iter_rows(min_row=2, values_only=True) if r[0] and r[1]]
+        if pairs:
+            return wb, pairs
+    # Fallback when workbook has no data_dictionary sheet: derive (sheet, column) from header rows
+    skip = {"data_dictionary", "dictionary", "readme", "notes", "metadata"}
+    pairs = []
+    for ws in wb.worksheets:
+        if ws.title.lower() in skip:
+            continue
+        hdr = next(ws.iter_rows(max_row=1, values_only=True), ())
+        for h in hdr:
+            if h is not None and str(h).strip():
+                pairs.append((ws.title, str(h).strip()))
     return wb, pairs
 
 

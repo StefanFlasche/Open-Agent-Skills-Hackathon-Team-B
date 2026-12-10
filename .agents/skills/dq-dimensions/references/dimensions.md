@@ -12,14 +12,14 @@ Give every column in the data dictionary one kind.
 
 | Kind | What it holds | Examples |
 |---|---|---|
-| `id` | an identifier of a record or person | alert id, participant id |
-| `name` | a person's name | case name, contact name |
-| `category` | one of a fixed set of labels | sex, case classification, outcome, ward |
-| `number` | a measured or counted quantity per record | age, beds |
-| `count` | an aggregate count in a summary table | alerts, doses, population |
-| `share` | a proportion or share between 0 and 1 | share of contacts |
-| `date` | a calendar date | onset, reporting, test, vaccination |
-| `flag` | yes/no | was_case |
+| `id` | an identifier of a record or person | record id, participant id |
+| `name` | a person's name | patient name, contact name |
+| `category` | one of a fixed set of labels | sex, classification, outcome, region |
+| `number` | a measured or counted quantity per record | age, capacity |
+| `count` | an aggregate count in a summary table | cases, doses, population |
+| `share` | a proportion or share between 0 and 1 | proportion, coverage share |
+| `date` | a calendar date | onset, notification, specimen, vaccination |
+| `flag` | yes/no | boolean indicator |
 | `coordinate` | longitude or latitude | facility location |
 | `text` | free text | descriptions, comments |
 
@@ -41,8 +41,8 @@ Helpers: `dq_variants`, `dq_formats`, `dq_whitespace`, `dq_not_numeric`, `dq_bad
 
 ### D03 Validity
 *Is each value allowed?*
-- A label outside the allowed set (after spelling is accounted for, a ward
-  that does not exist is still invalid).
+- A label outside the allowed set (after spelling is accounted for, an
+  area or category code that does not exist is still invalid).
 - A number outside its possible range (negative age, age above 110,
   share above 1, negative count).
 - A date that cannot exist or lies outside the study period or after the
@@ -93,9 +93,9 @@ Helpers: `dq_structure`.
 
 ### D05 Dependent completeness
 *When one field is filled in, is the field that must go with it filled in too?*
-- An outcome without an outcome date, a hospital without an admission date,
-  a vaccination date for someone recorded as unvaccinated, a test date for a
-  record still classed as untested.
+- A recorded clinical status or event without its corresponding date (e.g.
+  outcome without outcome date, facility without admission date, or an
+  intervention date for a record marked unexposed/unvaccinated).
 
 Helpers: `dq_requires`.
 
@@ -114,18 +114,16 @@ Helpers: `dq_dup_exact`, `dq_dup_key`, `dq_near_dup`.
   report, outcome before onset, last contact before first contact.
 - Classification that disagrees with other fields (a confirmed case with no
   test date; a death with outcome "recovered").
-- A place that disagrees with its parent (a ward in the wrong health zone).
+- A geographic unit that disagrees with its parent region.
 
 Helpers: `dq_date_order`, `dq_requires`, `dq_lookup` on a pair of columns.
 
 ### D08 Cross-sheet consistency
 *Do sheets that describe the same things agree?*
-- Names, wards or hospitals in one sheet that cannot be found in the sheet
-  or file that lists them (contacts naming cases not in the line list,
-  hospitals not in the facility list, wards not in the map).
-- Totals that should match (alerts validated against line-list records,
-  doses given against people recorded as vaccinated, population by ward
-  against the map file).
+- Identifiers, places or facilities in one sheet that cannot be found in the
+  reference sheet or boundary file that lists them.
+- Totals that should match across sheets (e.g. summary counts against
+  individual records, or population sums against a reference file).
 
 Helpers: `dq_lookup`, `dq_total`.
 
