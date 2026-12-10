@@ -33,7 +33,7 @@ def inline(s, base):
             src = f"data:{mt};base64," + base64.b64encode(open(p, "rb").read()).decode()
         return f'<img alt="{html.escape(alt)}" src="{src}">'
     s = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", img, s)
-    s = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r'<a href="\2">\1</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)", r'<a href="\2">\1</a>', s)  # an address may hold (brackets)
     s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
     s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", s)
     s = re.sub(r"`(.+?)`", r"<code>\1</code>", s)

@@ -697,6 +697,7 @@ def main():
     ap.add_argument("--issue-date")
     ap.add_argument("--issuer")
     ap.add_argument("--status", choices=["draft", "reviewed"], default="draft")
+    ap.add_argument("--workdir", help="work folder of the other products: each one found in its report/ folder becomes a tab of this page")
     a = ap.parse_args()
 
     def read(path):
@@ -713,7 +714,13 @@ def main():
         if not feats or any("ward" not in (f.get("properties") or {}) for f in feats):
             sys.exit(f"{a.geo} is not a ward boundary file: every feature needs a 'ward' property. "
                      "Pass the file with one feature per ward (not health zones), or leave --geo out to build without a map.")
-    page, summary = build(json.loads(read(a.indicators)), read(a.narrative), geo, read(a.template), a)
+    data = json.loads(read(a.indicators))
+    page, summary = build(data, read(a.narrative), geo, read(a.template), a)
+    if a.workdir:
+        sys.dont_write_bytecode = True  # leave no __pycache__ in the skill folder
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from unified import add_tabs  # the other products, as tabs of the same page
+        page = add_tabs(page, a.workdir, data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)

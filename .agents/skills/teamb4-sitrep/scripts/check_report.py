@@ -9,6 +9,7 @@ Usage:
 Checks:
   - one file, under the size limit
   - nothing loaded from outside the file, and a content security policy is present
+    (a link in a written tab, which the reader may choose to follow, is counted but allowed)
   - every tagged figure in the page matches the indicators file
   - no figure typed by hand in the narrative
   - the cut-off, the status line and the incomplete-period marks are present
@@ -64,8 +65,18 @@ def main():
         "external element": r"<(?:link|iframe|object|embed|base|audio|video|source)\b|<script[^>]*\bsrc\b",
         "any http(s) address": r"https?://",
     }
-    hits = {k: len(re.findall(p, page, flags=re.I)) for k, p in patterns.items()}
-    record("Nothing loaded from outside", not any(hits.values()), "; ".join(f"{k}: {v}" for k, v in hits.items() if v) or "no external references")
+    # a link the reader may follow loads nothing; it is allowed in the written tabs only, and counted
+    docs = "".join(re.findall(r'<article class="doc">.*?</article>', page, flags=re.S))
+    links = re.findall(r'<a href="https?://[^"]*">', docs)
+    scan = page
+    for link in set(links):
+        scan = scan.replace(link, "<a>")
+    # a product that keeps its own page (the Dashboard tab) is held as escaped text: decode it, so that it is checked as well
+    framed = [json.loads(src) for src in re.findall(r'<script type="application/json" id="tabsrc-[^"]*">(.*?)</script>', page, flags=re.S)]
+    scan += "\n".join(framed).replace("http://www.w3.org/", "")  # XML namespace names in drawing code are labels, not addresses
+    hits = {k: len(re.findall(p, scan, flags=re.I)) for k, p in patterns.items()}
+    record("Nothing loaded from outside", not any(hits.values()), ("; ".join(f"{k}: {v}" for k, v in hits.items() if v) or "no external references")
+           + (f"; {len(links)} links for the reader to follow in the written tabs (a person must check each address)" if links else ""))
     record("Content security policy", "Content-Security-Policy" in page and "default-src 'none'" in page, "meta policy with default-src 'none'")
 
     # A6: tagged figures
@@ -94,6 +105,12 @@ def main():
            + (". Dates and ages count as figures: use a placeholder, an age-group label from the brief, or words" if typed else ""))
     body_text = re.sub(r"<(script|style)\b.*?</\1>", "", page, flags=re.S)
     record("No unfilled placeholders in the page", "{{" not in body_text and "}}" not in body_text, "no stray {{ or }}")
+    tabs = re.findall(r'<button type="button" role="tab"[^>]*>([^<]*)</button>', page)
+    if tabs:
+        unfinished = len(re.findall(r'<div class="doc-todo">', page))
+        panels = len(re.findall(r'<div class="tabpanel', page))
+        record("Every tab has its content", panels == len(tabs), f"{len(tabs)} tabs: {', '.join(html.unescape(t) for t in tabs)}"
+               + (f". {unfinished} marked as incomplete previews: say so in your reply" if unfinished else ""))
 
     # required content
     m = data["meta"]

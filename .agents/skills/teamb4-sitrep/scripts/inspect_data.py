@@ -21,7 +21,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA = json.load(open(os.path.join(HERE, "..", "references", "schema.json"), encoding="utf-8"))
-PII_HINTS = re.compile(r"name|phone|address|email|passport|named_by|^from$|^to$", re.I)
+PII_HINTS = re.compile(r"name|phone|address|email|passport|named_by|^from$|^to$|^id$|_id$|^id_|identifier", re.I)  # names, contact details and record ids
 
 
 def norm(s):

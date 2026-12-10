@@ -106,7 +106,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--issued", help="issue date (default: day after cut-off)")
+    ap.add_argument("--issued", help="issue date, YYYY-MM-DD, if the user gave one (none is shown otherwise)")
     ap.add_argument("--title")
     ap.add_argument("--gaps", help="JSON list of [missing information, why it matters, possible source]")
     a = ap.parse_args()
@@ -296,8 +296,8 @@ def main():
     dl = I["delays"]
     D = {
         "meta": {"title": a.title or f"{m.get('disease') or 'Outbreak'}, {place}", "place": place, "disease": m.get("disease"),
-                 "issuer": m.get("issuer") or "", "cutoff": m["cutoff"], "extract": str(issued.date()) if not man.get("created") else man["created"][:10],
-                 "issued": str(issued.date()), "issuedLong": nice(issued), "cutoffLong": nice(cut),
+                 "issuer": m.get("issuer") or "", "cutoff": m["cutoff"], "extract": man["created"][:10] if man.get("created") else "",
+                 "issued": str(issued.date()) if a.issued else "", "issuedLong": nice(issued) if a.issued else "", "cutoffLong": nice(cut),
                  "period": m["period"], "prev": m["previous"], "periodDays": m["period_days"], "incompleteDays": m["incomplete_days"],
                  "start": m["start"], "vacStart": (I.get("vaccination") or {}).get("start") or m["start"],
                  "sourceFile": ", ".join(os.path.basename(s) for s in man.get("sources", [])),

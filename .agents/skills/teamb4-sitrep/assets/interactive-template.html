@@ -484,7 +484,7 @@ function render() {
 
   // ---- 0. header
   $('title').textContent = D.meta.title + ': Situation Report';
-  $('subtitle').innerHTML = `Issued ${D.meta.issuedLong}${D.meta.issuer ? ' · ' + D.meta.issuer : ''} · <b>Data to the end of ${T.cut}</b> · Reporting period ${T.perLong}, compared with ${T.prevLong}`;
+  $('subtitle').innerHTML = `${D.meta.issuedLong ? 'Issued ' + D.meta.issuedLong + ' · ' : ''}${D.meta.issuer ? D.meta.issuer + ' · ' : ''}<b>Data to the end of ${T.cut}</b> · Reporting period ${T.perLong}, compared with ${T.prevLong}`;
 
   // ---- 2. tiles & headline table
   const tiles = [

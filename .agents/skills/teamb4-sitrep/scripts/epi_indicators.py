@@ -81,6 +81,8 @@ def main():
     ap.add_argument("--period-days", type=int, default=7)
     ap.add_argument("--followup-days", type=int, default=14)
     ap.add_argument("--small-pop", type=int, default=10000)
+    ap.add_argument("--align-with", help="indicators.json from compute_indicators.py: take the incomplete-onset window and the "
+                    "growth-fit window from it, so that every tab of the report gives the same figures")
     a = ap.parse_args()
     man, T = load(a.workdir)
     L = T["linelist"]
@@ -159,6 +161,9 @@ def main():
         incomplete_days = int(min(21, max(7, np.ceil(p90))))
     else:
         incomplete_days = 0
+    align = json.load(open(a.align_with, encoding="utf-8")) if a.align_with else None
+    if align and incomplete_days:
+        incomplete_days = int(align["meta"]["parameters"]["provisional_onset_days"])
     if "date_test" in L:
         delays["report_to_test"] = med_iqr((L.date_test - L.date_report).dt.days)
     if {"date_onset", "date_outcome"} <= set(L):
@@ -169,6 +174,9 @@ def main():
     growth = None
     if "cases_onset" in tot and len(days) > incomplete_days + 14:
         end = len(days) - incomplete_days
+        fit_to = ((align or {}).get("indicators", {}).get("C9", {}).get("window") or {}).get("to")
+        if fit_to and pd.Timestamp(fit_to) in days:
+            end = int(days.get_loc(pd.Timestamp(fit_to))) + 1
         y = tot["cases_onset"][end - 14:end]
         if (y > 0).sum() >= 10:
             r = float(np.polyfit(np.arange(14), np.log(np.clip(y, 1, None)), 1)[0])
@@ -324,7 +332,8 @@ def main():
     first_case = C.sort_values("date_onset").iloc[0] if "date_onset" in L and len(C) else None
     # ---- flags for the writer
     if incomplete_days:
-        flags.append(f"Counts by onset date for the last {incomplete_days} days are incomplete (90% of cases are reported within {incomplete_days} days of onset). Do not describe them as a decline.")
+        why = "" if align else f" (90% of cases are reported within {incomplete_days} days of onset)"
+        flags.append(f"Counts by onset date for the last {incomplete_days} days are incomplete{why}. Do not describe them as a decline.")
     small = [r["area2"] for r in rows if r.get("small_population")]
     if small:
         flags.append(f"{len(small)} areas have fewer than {a.small_pop:,} residents; show counts beside rates: {', '.join(small)}.")

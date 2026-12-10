@@ -11,9 +11,9 @@ The wiki holds what the team knows and has decided. Update it as soon as somethi
 | Sample data understood and profiled | Done (first pass, 10 Dec 2026) | [Data](Data.md) |
 | SitRep structure and indicators | Proposed, needs team review | [SitRep](SitRep.md) |
 | SitRep output specification (interactive HTML file) | Draft 0.2 (10 Dec 2026), needs team review. A working prototype is in `_prototype/sitrep/` | [Specification](SitRep/Specification.md) |
-| Skill `teamb4-sitrep` | Built and tested three times by an agent (10 Dec 2026), all checks passing. How to use it: [Running the Skill](Skill/Running-the-Skill.md) | [Skill](Skill.md) |
+| Skill `teamb4-sitrep` | Built and tested five times by an agent (10 Dec 2026), all checks passing. Since D13 it hands over one HTML page with the products as tabs. How to use it: [Running the Skill](Skill/Running-the-Skill.md) | [Skill](Skill.md) |
 | MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
-| Test runs | No-skill baseline and `v01` to `v03` done (10 Dec 2026) | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
+| Test runs | No-skill baseline and `v01` to `v05` done (10 Dec 2026) | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
 
 Next actions are in the [Roadmap](Project/Roadmap.md). Things we have not settled are in [Open Questions](Project/Open-Questions.md).
 

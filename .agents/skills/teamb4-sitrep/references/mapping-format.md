@@ -1,6 +1,6 @@
 # Mapping file format
 
-`inspect_data.py` writes a first version; check and complete it by hand. Paths are relative to the mapping file.
+`inspect_data.py` writes a first version; check and complete it by hand. Paths are relative to the mapping file. The values in the example below only show the format: never copy an issuer, a country or reference totals from it. Set them only if the user gave them.
 
 ```json
 {

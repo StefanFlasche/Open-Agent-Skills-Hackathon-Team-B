@@ -75,6 +75,21 @@ Type the request in plain words and say where the data is. This is the wording w
 Write a situation report on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B.
 ```
 
+That request gives one page with two tabs: **Situation report** and **Dashboard**. To get more tabs, name the products or ask for all of them:
+
+```text
+Write the full report pack on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B.
+```
+
+| Ask for | Extra tab | What the assistant will need from you |
+|---|---|---|
+| A Disease Outbreak News | Disease Outbreak News | When and how WHO was notified; the regional and global risk levels |
+| A rapid risk assessment | Rapid risk assessment | The risk levels the assessors agreed, if any |
+| An external situation report | External situation report | A report number and issue date, if you want them shown |
+| An EIS posting | EIS posting | Country, region, hazard, verification status, contact point and the other core details |
+
+If you do not give what a tab needs, the tab is still made, but it is marked as an incomplete preview with a list of what is missing. Nothing is invented to fill the gap. The extra tabs with charts need `matplotlib` as well (it is in the skill's `requirements.txt`).
+
 Things you can add to the request, all optional:
 
 | Add | Example | Effect |
@@ -94,15 +109,18 @@ To make sure the skill is used, you can also type `/teamb4-sitrep` followed by t
 
 ## 5. What you get
 
-The assistant runs four scripts and writes the narrative between them. On our test runs this took about two minutes.
+The assistant runs the scripts and writes the narrative between them. **You get one report file.** Every product is a tab across the top of that page; there is no separate file per product.
 
 | File in `outputs/sitrep/` | What it is |
 |---|---|
-| `sitrep_2026-04-28.html` | The report. Double-click to open it in a browser. It works offline and prints to PDF |
+| `sitrep_2026-04-28.html` | The report, with every product as a tab. Double-click to open it in a browser. It works offline. "Print this tab" prints the tab you are looking at, or saves it as PDF |
 | `sitrep_2026-04-28_summary.md` | Highlights and headline figures as text, for an email or a chat message |
 | `indicators.json` | Every figure in the report, with its definition and caveats |
 | `data-brief.md` | The figures as the assistant read them |
 | `narrative.md` | The text the assistant wrote, with placeholders where the figures go |
+| `work/` | Working files behind the other tabs. Not for sharing: it holds one row per record, without names but with record numbers. The skill puts a `.gitignore` in it so it cannot be committed by accident |
+
+To open a tab directly, add its name to the address, for example `sitrep_2026-04-28.html#dashboard` (the others are `#external`, `#don`, `#rra` and `#eis`).
 
 The file is named after the last day of data, not the day you ran it.
 

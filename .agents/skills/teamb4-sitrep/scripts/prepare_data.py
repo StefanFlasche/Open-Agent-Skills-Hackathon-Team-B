@@ -264,6 +264,10 @@ def main():
     opt = {"dayfirst": False, "fix_swapped_onset_report": True, "dedup_min_agree": 6, "case_classes": ["confirmed"], **M.get("options", {})}
     os.makedirs(os.path.join(a.out, "clean"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "dq"), exist_ok=True)
+    # the work folder holds record-level rows (names dropped, record ids kept): keep it out of version control
+    if not os.path.exists(os.path.join(a.out, ".gitignore")):
+        with open(os.path.join(a.out, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("# record-level working files: do not commit\n*\n")
     log, flags = [], []
 
     T = {t: read_table(spec, base) for t, spec in M["tables"].items() if spec and spec.get("file")}

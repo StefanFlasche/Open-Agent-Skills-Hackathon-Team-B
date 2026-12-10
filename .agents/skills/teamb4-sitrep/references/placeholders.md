@@ -19,6 +19,6 @@
 | `{{list:timeline}}`, `{{list:no_info}}` | actions timeline; pillars with no information |
 | `{{list:risk_evidence_Q1}}` (Q2, Q3) | evidence bullets for a risk question |
 | `--thousands space` | spaces as thousands separators (WHO DON style) |
-| `<!-- REVIEW: note -->` | a note for the expert; md_to_html.py hides it and counts it |
+| `<!-- REVIEW: note -->` | a note for the expert; it is not shown in the page, so pass it to the user |
 | `{{?path}} … {{/path}}` | keep the block only if the value exists and is not empty or zero |
-| `<!-- WRITE: instruction -->` | left for the writer; md_to_html.py refuses to convert while any remain |
+| `<!-- WRITE: instruction -->` | left for the writer; while any remain, the tab is shown as an incomplete preview |

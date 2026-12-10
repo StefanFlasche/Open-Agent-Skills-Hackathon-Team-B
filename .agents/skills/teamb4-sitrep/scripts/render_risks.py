@@ -118,7 +118,7 @@ def main():
         print(f"overall risk, {cat}: {o['level']}")
     for n in notes:
         print("NOTE:", n)
-    print(f"wrote {rd}/risks.rendered.json, risks.md, risk_matrix.png")
+    print(f"wrote {rd}/risks.rendered.json, risks.md" + (", risk_matrix.png" if os.path.exists(os.path.join(rd, "risk_matrix.png")) else ""))
 
 
 if __name__ == "__main__":
