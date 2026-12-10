@@ -13,6 +13,9 @@ description: Before any data cleaning, lists every way an outbreak dataset could
   or workspace), for the study dates and any figures the data should match.
 - Optional: `outputs/01_aims/aims.json` from the `picot-aims` skill. If it
   exists, take `study_start`, `data_end` and every `validation_target` from it.
+- Optional: confirmed mapping configs in `file_mappings/*.json` and
+  `file_mappings/_reference_datasets.json` from `data-mapping-configs` (if
+  present, use them to cross-check column kinds, PII flags, and reference lookups).
 - Optional: reference or boundary files the data refers to (e.g. `*.geojson`).
 
 ## Tools and resources

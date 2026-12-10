@@ -1,6 +1,6 @@
 ---
 name: pii-redaction
-description: Pipeline step after extraction. Scans the extracted CSV files (data-scenario-B/raw/extracted_files/<dataset>/) for columns that hold personally identifiable information, replaces them with keyed pseudonyms or blanks, adds a unique row key, and stores the original values in an encrypted vault in each dataset folder, with a report, a run log and a wiki entry listing the redacted fields. Geography and facility names are kept. Language-agnostic: the agent writes the script in R, Python or the user's preferred language from a bundled specification. Use when asked to find, flag, redact, mask, de-identify, pseudonymise or anonymise personal data, PII, names, phone numbers, addresses or IDs in data files, or to verify or decrypt a PII vault.
+description: Pipeline Step 5 (and cross-file link token generation for Step 6). Scans a folder of CSV datasets (in pipeline mode, deduplicated tables staged in outputs/07_pii_redacted/; standalone, extracted CSVs in data-scenario-B/raw/extracted_files/<dataset>/) for columns that hold personally identifiable information, replaces them with deterministic keyed pseudonyms (PER-, REC-, etc.) or blanks, adds a unique row key, and stores the original values in an encrypted vault, with a report, a run log and a wiki entry listing the redacted fields. Identical names receive the same token across all files so cross-table links survive pseudonymisation. Geography, facility names, and pipeline provenance keys are kept. Language-agnostic: the agent writes the script in R, Python or the user's preferred language from a bundled specification. Use when asked to find, flag, redact, mask, de-identify, pseudonymise or anonymise personal data, PII, names, phone numbers, addresses or IDs in data files, or to verify or decrypt a PII vault.
 ---
 
 # PII redaction
@@ -10,8 +10,10 @@ Find the columns that hold personal data, replace their values so the files can 
 The skill ships no code. [references/pii-spec.md](references/pii-spec.md) is the contract. You write the script from it in the language chosen in step 2, so that any language gives the same redacted files and tokens.
 
 ## Inputs
-- Required: the extracted CSV files. Default `data-scenario-B/raw/extracted_files/` (every dataset folder in it). Run the `data-extraction-skill` first if the folder is missing.
-- Optional: the language for the script; a key file path (default `~/.pii-vault/<project folder name>.key`); a person's decisions in `_pii_columns.csv`.
+- Required: a folder of CSV dataset files.
+  - **In `data-management-pipeline` (Step 5, after Step 3 cleaning & Step 4 deduplication):** copy the complete set of deduplicated and reference CSVs (from `outputs/06_deduplication/` plus `data_dictionary.csv`) into a new staging folder `outputs/07_pii_redacted/` and run redaction on `outputs/07_pii_redacted/` so upstream folders are never mutated in place. Running after deduplication ensures Tier 3 fuzzy name matching has already resolved spelling variants before tokenisation.
+  - **Standalone (immediately after extraction):** default `data-scenario-B/raw/extracted_files/` (every dataset folder in it). Run `data-extraction-skill` first if missing.
+- Optional: confirmed mapping configs in `file_mappings/*.json` (from `data-mapping-configs`, seeding confirmed `contains_pii` flags); `outputs/00_pipeline/settings.json` (`language`); the language for the script; a key file path (default `~/.pii-vault/<project folder name>.key`); a person's decisions in `_pii_columns.csv`.
 
 ## Tools and resources
 - [references/pii-spec.md](references/pii-spec.md): classes, detection rules, tokens, row key, vault format, outputs and conformance. **Read all of it before writing or changing a script.**
@@ -20,17 +22,22 @@ The skill ships no code. [references/pii-spec.md](references/pii-spec.md) is the
 - A language runtime with HMAC-SHA256, AES-256-CBC, zlib, base64, JSON and a secure random generator. Install nothing without the user's agreement.
 
 ## Instructions
-1. **Locate the project root** (the folder with `data-scenario-B/`) and work from it. Check that the extracted CSVs exist. If not, tell the user to run the extraction step first.
+1. **Locate the project root and target folder.** Work from the project root.
+   - In pipeline mode, copy the Step 4 deduplicated CSVs (normalising filenames to `<sheet>.csv` if needed) plus any unchanged reference sheets and `data_dictionary.csv` into `outputs/07_pii_redacted/` so upstream outputs are never overwritten in place.
+   - In standalone mode, check that `data-scenario-B/raw/extracted_files/` exists (otherwise tell the user to run `data-extraction-skill` first).
 2. **Choose the language.** First match wins:
    1. the language the user named;
-   2. the language of an existing `scripts/redact_pii.*`;
-   3. the language of an existing `scripts/extract_workbook.*`, so the pipeline stays in one language;
-   4. a language whose libraries are installed (see the language notes);
-   5. otherwise ask the user, saying what is installed.
+   2. `outputs/00_pipeline/settings.json` (key `language`), if it exists;
+   3. the language of an existing `scripts/redact_pii.*`;
+   4. the language of an existing `scripts/extract_workbook.*`, so the pipeline stays in one language;
+   5. a language whose libraries are installed (see the language notes);
+   6. otherwise ask the user, saying what is installed.
 3. **Check the runtime and libraries.** If something is missing, stop and tell the user what to install.
 4. **Create or reuse the script** at `scripts/redact_pii.<ext>`. Reuse it unchanged if its header names spec version 1.0. Otherwise write it from the specification, with the header of spec section 15.
-5. **Scan first:** run the `scan` mode. Read `_pii_columns.csv` and the report yourself. You may look at values to judge a column, but never quote them to the user. Show the user the columns to redact and anything of low confidence, as names and counts.
-   - Geography and facility (country, province, district, health zone, ward, hospital, facility coordinates) are kept. Personal addresses, phone numbers, e-mails, names and ID numbers are redacted.
+5. **Scan first:** run the `scan` mode. Read `_pii_columns.csv` and the report yourself. If `file_mappings/*.json` exists from Step 2 (`data-mapping-configs`), cross-check its user-confirmed `contains_pii` flags against `_pii_columns.csv` and surface any discrepancy to the user. You may look at values to judge a column, but never quote them to the user. Show the user the columns to redact and anything of low confidence, as names and counts.
+   - Geography and facility (country, province, district, health zone, ward, hospital, facility coordinates) are kept.
+   - Pipeline provenance columns added by earlier steps (`row_id`, `record_uid`, `source_excel_rows`, `n_source_rows`) are non-PII technical keys: keep them (`class: other`, `action: keep`) in `_pii_columns.csv` so they are not pseudonymised as `record_identifier`.
+   - Personal addresses, phone numbers, e-mails, names and ID numbers are redacted. Identical names across every file in the dataset folder receive the exact same deterministic `PER-` token, preserving cross-table links (Step 6: Linked data).
    - If the user changes a decision, write it into `_pii_columns.csv` (class, action, and their name in `decided_by`), then scan again.
 6. **Redact:** run the `redact` mode. On the first run it creates the key outside the project. Tell the user where it is, its key id, and that **without the key the vault cannot be opened**, so it must be backed up and never committed or shared with the data.
 7. **Verify:** run the `verify` mode. It must pass. If you wrote or changed the script in this run, also run the conformance checks of spec section 16. Fix the script, not the outputs, and rerun.

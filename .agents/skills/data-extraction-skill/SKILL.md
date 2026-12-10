@@ -23,9 +23,10 @@ The skill ships no code. [references/extraction-spec.md](references/extraction-s
 1. **Locate the project root** (the folder with `data-scenario-B/`) and work from it. Use relative paths everywhere.
 2. **Choose the language.** First match wins:
    1. the language the user named;
-   2. the language of an existing `scripts/extract_workbook.*`, so the pipeline stays consistent between runs;
-   3. a language that has an Excel reader installed;
-   4. otherwise ask the user, saying what is installed.
+   2. `outputs/00_pipeline/settings.json` (key `language`), if it exists;
+   3. the language of an existing `scripts/extract_workbook.*`, so the pipeline stays consistent between runs;
+   4. a language that has an Excel reader installed;
+   5. otherwise ask the user, saying what is installed.
 3. **Check the runtime and libraries** for that language (see the language notes). If something is missing, stop and tell the user what to install. Do not install it yourself.
 4. **Create or reuse the script** at `scripts/extract_workbook.<ext>` in the project root:
    - If it exists and its header names spec version 1.0, reuse it unchanged.

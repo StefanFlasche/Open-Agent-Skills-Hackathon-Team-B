@@ -95,8 +95,8 @@ Turn extracted CSV files into validated, human-confirmed per-dataset column mapp
    - Exact `manage_mappings.py` commands the user can run to inspect, edit, add, or validate configs later.
 
 ## Outputs
-- `file_mappings/<dataset_name>.json` (or `.yaml`): one validated mapping config per mapped dataset, containing `columns`, `reference_datasets`, and `decisions`.
-- `file_mappings/_reference_datasets.json`: consolidated index of present and recommended reference datasets across all mapped datasets.
+- `file_mappings/<dataset_name>.json` (or `.yaml`): one validated mapping config per mapped dataset, containing `columns`, `reference_datasets`, and `decisions` — consumed downstream by `dq-dimensions`, `dq-data-clean`, `deduplicate-records`, `pii-redaction`, `data-validation`, and `export-data`.
+- `file_mappings/_reference_datasets.json`: consolidated index of present and recommended reference datasets across all mapped datasets (also informs Step 6 linked-data checks).
 - Optional log entry in `Documentation/Wiki-Guide.md` under `## Data mapping log`.
 
 ## Success criteria
