@@ -1,11 +1,25 @@
 ---
 name: teamb4-sitrep
-description: Write an outbreak situation report (SitRep) as one self-contained interactive HTML file from a processed line-list workbook. Use for a situation report, sitrep, outbreak update or epi bulletin.
+description: Write outbreak reports from line-list data: interactive HTML situation report (default), area dashboard, static sitrep, Disease Outbreak News, rapid risk assessment or EIS posting.
 ---
 
-# Outbreak situation report (SitRep)
+# Outbreak situation report (SitRep) and related products
 
-Produces a situation report for decision-makers as one HTML file that opens offline, with charts, a ward map and tables inside it.
+Produces a situation report for decision-makers as one HTML file that opens offline, with charts, a ward map and tables inside it. The same skill also produces related outbreak products from the same data.
+
+## Choose the product
+
+| The user asks for | Follow |
+|---|---|
+| A situation report, sitrep, outbreak update or epi bulletin from the processed workbook (**default**) | This file, steps 1–7 below |
+| A dashboard with area filters, scenarios, impact and likelihood, gaps and data quality | `references/workflows.md`, "Interactive dashboard" |
+| A static or printable sitrep in a fixed format | `references/workflows.md`, "Static situation report" |
+| A Disease Outbreak News (DON) or public outbreak notice | `references/workflows.md`, "Disease Outbreak News" |
+| A rapid risk assessment | `references/workflows.md`, "Rapid risk assessment" |
+| An EIS posting or IHR event notice | `references/workflows.md`, "EIS event posting" |
+| Any of these from **raw** or differently structured data | `references/workflows.md`, section 1 (inspect, map, prepare) first |
+
+If the request is ambiguous, make the default report.
 
 **How the work is split: the scripts compute and build; you write.** Every figure comes from `compute_indicators.py`. You write the narrative with placeholders, and `build_report.py` puts the figures in. This keeps the numbers the same on every run and stops a typed figure from being wrong.
 
@@ -21,13 +35,14 @@ If you cannot find the workbook, ask for it. Do not ask about anything else befo
 
 ## Tools and resources
 
-- Python 3 with `pandas` and `openpyxl` (listed in `requirements.txt`). Check first: `python3 -c "import pandas, openpyxl"`. If they are missing, install them, in a virtual environment at `.venv/` if the system Python refuses. If you use `.venv/`, write `.venv/bin/python` in place of `python3` in every command below. If they cannot be installed, stop and tell the user. Nothing else needs the network.
+- Python 3 with `pandas`, `openpyxl` and `matplotlib` (listed in `requirements.txt`; the default report needs only the first two). Check first: `python3 -c "import pandas, openpyxl"`. If they are missing, install them, in a virtual environment at `.venv/` if the system Python refuses. If you use `.venv/`, write `.venv/bin/python` in place of `python3` in every command below. If they cannot be installed, stop and tell the user. Nothing else needs the network.
 - `scripts/compute_indicators.py`: removes duplicate records and computes every indicator.
 - `scripts/data_brief.py`: lists every figure you may cite, with its placeholder.
 - `scripts/build_report.py`: builds the HTML report and a text summary. Standard library only.
 - `scripts/check_report.py`: checks the finished report.
 - `assets/narrative-template.md`: the blocks you fill in, with guidance for each.
 - `assets/report-template.html`: the page. Do not edit it.
+- For the other products (`references/workflows.md`): `scripts/inspect_data.py`, `prepare_data.py` (raw data, mapping, de-duplication, data quality), `epi_indicators.py`, `make_figures.py` (matplotlib), `build_actions.py`, `suggest_risks.py`, `render_risks.py`, `build_interactive.py`, `fill_template.py`, `draft_don.py`, `md_to_html.py`, `check_numbers.py`; templates and CSS in `assets/`; schema, scales, pillars, disease library and style notes per product in `references/`.
 
 Do not edit the scripts, and do not open the workbook yourself. The line list holds names; the scripts never output them.
 
@@ -109,7 +124,7 @@ All in `outputs/sitrep/`:
 
 ## Limitations and human review
 
-The skill does not clean raw data, estimate reproduction numbers, make projections, assess vaccine effectiveness, or check figures against sources outside the workbook. It reports on the whole extract and cannot rebuild an earlier date. It expects the sheet and column names of the processed workbook and stops if they differ.
+The default report does not clean raw data (the work-folder pipeline in `references/workflows.md` does). The skill does not estimate reproduction numbers, make projections, assess vaccine effectiveness, or check figures against sources outside the workbook. It reports on the whole extract and cannot rebuild an earlier date. It expects the sheet and column names of the processed workbook and stops if they differ.
 
 **A person must check before the report is used:**
 
@@ -117,4 +132,5 @@ The skill does not clean raw data, estimate reproduction numbers, make projectio
 - the trend statement in the highlights;
 - the hospital capacity estimate, against bed returns;
 - every suggested action;
-- that nothing identifies an individual, especially in small wards.
+- that nothing identifies an individual, especially in small wards;
+- for the other products: every risk score and level, the scenario wording, actions taken from a log, every `<!-- REVIEW: -->` note, and disease-library text (background, advice, travel position). A DON, RRA or EIS posting needs clearance by the responsible WHO team before release.

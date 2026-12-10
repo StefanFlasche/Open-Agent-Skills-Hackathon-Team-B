@@ -211,7 +211,7 @@ The team requires the skill to work in Claude in VS Code and in the Claude deskt
 | PORT-2 | The skill is one folder with `SKILL.md` at its top and everything it needs inside it. The same folder, zipped, is what gets uploaded to the desktop app. | Must |
 | PORT-3 | The front matter has only `name` and `description`. The name uses lowercase letters, numbers and hyphens, is at most 64 characters, matches the folder name, and does not contain "claude" or "anthropic". The description is at most 200 characters. (The developer documentation allows 1,024; the Help Center says 200, so we use 200. The Help Center also writes the file name in lowercase, `skill.md`; the developer documentation and the hackathon use `SKILL.md`, which we keep.) | Must |
 | PORT-4 | Scripts are given their inputs as arguments and assume nothing about folder layout. The workbook may be in the repository or uploaded to a chat. | Must |
-| PORT-5 | No step needs the network. Nothing is installed beyond pandas and openpyxl, and the skill says what to do if they are missing. | Must |
+| PORT-5 | No step needs the network. Nothing is installed beyond pandas and openpyxl (plus matplotlib for the figures of the Markdown products, D12), and the skill says what to do if they are missing. | Must |
 | PORT-6 | The ward map is optional. If no boundary file is supplied, the report is built without the map and says so. | Should |
 | PORT-7 | The MCP server stays optional (proposal P8). An uploaded skill may have no network access. | Must |
 

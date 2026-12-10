@@ -1,0 +1,96 @@
+{
+  "_about": "Canonical outbreak data schema. 'columns' maps each canonical column to source column names it may appear as (normalised: lower case, non-alphanumerics to _). 'values' maps canonical codes to spellings seen in practice. Extend these lists rather than editing the scripts.",
+  "tables": {
+    "linelist": {
+      "sheet_synonyms": ["linelist", "line_list", "cases", "case_list", "linelisting"],
+      "required": ["classification", "area2", "date_report"],
+      "columns": {
+        "id": ["id", "case_id", "record_id", "alert_id", "epid", "epid_number", "uid"],
+        "name": ["case_name", "name", "full_name", "patient_name", "patient"],
+        "classification": ["case_type", "classification", "case_classification", "final_classification", "case_status", "category"],
+        "sex": ["sex", "gender"],
+        "age": ["age", "age_years", "age_in_years"],
+        "area1": ["health_zone", "zone", "province", "region", "district", "admin1", "county", "state"],
+        "area2": ["ward", "area", "health_area", "subcounty", "sub_county", "admin2", "commune", "locality", "lga"],
+        "date_onset": ["date_onset", "onset_date", "date_of_onset", "symptom_onset", "date_symptom_onset"],
+        "date_report": ["date_reporting", "date_report", "report_date", "date_notification", "notification_date", "date_reported"],
+        "date_test": ["date_test", "test_date", "date_lab_result", "date_result", "date_sample_tested"],
+        "date_admission": ["date_admission", "admission_date", "date_hospitalisation", "date_hospitalization", "date_isolation"],
+        "hospital": ["hospital", "facility", "health_facility", "treatment_centre", "treatment_center"],
+        "outcome": ["outcome", "final_outcome", "status_outcome"],
+        "date_outcome": ["date_outcome", "outcome_date", "date_death", "date_of_outcome"],
+        "date_first_contact": ["date_first_contact"],
+        "date_last_contact": ["date_last_contact"],
+        "vaccination_status": ["vaccination_status", "vaccinated", "vaccine_status"],
+        "date_vaccination": ["date_vaccination", "vaccination_date"],
+        "healthcare_worker": ["healthcare_worker", "health_worker", "hcw", "is_hcw"]
+      }
+    },
+    "population": {
+      "sheet_synonyms": ["population", "pop", "denominators"],
+      "required": ["area2", "population"],
+      "columns": {"area1": ["health_zone", "zone", "province", "district"], "area2": ["ward", "area", "health_area", "admin2", "commune"], "age_group": ["age_group", "agegroup", "age_band"], "population": ["population", "pop", "n"]}
+    },
+    "alerts": {
+      "sheet_synonyms": ["alerts", "signals", "alert_log"],
+      "required": ["date", "area2", "alerts"],
+      "columns": {"date": ["date", "date_alert"], "area1": ["health_zone", "zone", "province", "district"], "area2": ["ward", "area", "health_area", "admin2"], "alerts": ["alerts", "n_alerts", "signals"], "investigated": ["investigated", "n_investigated"], "validated": ["validated", "n_validated", "verified"]}
+    },
+    "vaccinations": {
+      "sheet_synonyms": ["vaccinations", "vaccination", "doses", "immunization"],
+      "required": ["date", "area2", "doses"],
+      "columns": {"date": ["date", "date_vaccination"], "area1": ["health_zone", "zone", "province", "district"], "area2": ["ward", "area", "health_area", "admin2"], "doses": ["doses", "n_doses", "vaccinated"]}
+    },
+    "contacts": {
+      "sheet_synonyms": ["contacts", "contact_list", "contact_tracing"],
+      "required": ["area2", "status"],
+      "columns": {"area1": ["health_zone", "zone", "province", "district"], "area2": ["ward", "area", "health_area", "admin2"], "contact_name": ["to", "contact_name", "contact"], "named_by": ["from", "named_by", "source_case"], "age": ["contact_age", "age"], "sex": ["contact_sex", "sex"], "date_first_contact": ["date_first_contact"], "date_last_contact": ["date_last_contact"], "became_case": ["was_case", "became_case", "is_case"], "status": ["status", "followup_status", "follow_up_status"], "date_vaccination": ["date_vaccination"]}
+    },
+    "facilities": {
+      "sheet_synonyms": ["facilities", "hospitals", "health_facilities", "beds"],
+      "required": ["hospital", "beds"],
+      "columns": {"hospital": ["hospital", "facility", "name"], "area2": ["ward", "area", "health_area", "admin2"], "type": ["type", "level", "facility_type"], "beds": ["beds", "bed_capacity", "n_beds"], "longitude": ["longitude", "lon", "lng", "x"], "latitude": ["latitude", "lat", "y"]}
+    },
+    "serosurvey": {
+      "sheet_synonyms": ["serosurvey", "sero", "serology"],
+      "required": ["result"],
+      "columns": {"area2": ["ward", "area", "admin2"], "contact_name": ["contact_name", "name"], "date_sampled": ["date_sampled", "date"], "age": ["age"], "sex": ["sex"], "result": ["result", "sero_result", "igg"]}
+    }
+  },
+  "values": {
+    "classification": {
+      "confirmed": ["confirmed case", "confirmed", "conf", "lab confirmed", "laboratory confirmed", "positive", "cas confirme"],
+      "probable": ["probable case", "probable", "prob", "epi linked", "cas probable"],
+      "suspected": ["suspected case", "suspected", "suspect", "susp", "pending", "cas suspect"],
+      "not_a_case": ["not a case", "not case", "negative", "discarded", "ruled out", "non case", "not_a_case", "non cas", "excluded"]
+    },
+    "sex": {
+      "f": ["f", "female", "woman", "feminin", "femme", "w", "girl", "fem"],
+      "m": ["m", "male", "man", "masculin", "homme", "boy", "masc"]
+    },
+    "outcome": {
+      "died": ["died", "dead", "deceased", "death", "decede", "deces", "fatal"],
+      "recovered": ["recovered", "recov", "discharged", "alive", "cured", "survived", "healed", "gueri"]
+    },
+    "vaccination_status": {
+      "vaccinated": ["vaccinated", "yes", "y", "vacc", "1", "true"],
+      "unvaccinated": ["unvaccinated", "no", "n", "not vaccinated", "0", "false"]
+    },
+    "contact_status": {
+      "case": ["case", "became case", "converted"],
+      "under_followup": ["under followup", "under follow up", "followup", "follow up", "active", "under_followup"],
+      "lost_to_followup": ["lost to followup", "lost to follow up", "lost", "ltfu", "lost_to_followup"],
+      "completed": ["completed", "follow up completed", "released", "discharged"],
+      "unknown": ["unknown", "unk", "na"]
+    },
+    "boolean": {
+      "true": ["true", "yes", "y", "1"],
+      "false": ["false", "no", "n", "0"]
+    },
+    "sero_result": {
+      "positive": ["positive", "pos", "reactive", "1"],
+      "negative": ["negative", "neg", "non reactive", "0"],
+      "indeterminate": ["indeterminate", "equivocal", "borderline"]
+    }
+  }
+}
