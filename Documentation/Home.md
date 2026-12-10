@@ -14,6 +14,7 @@ The wiki holds what the team knows and has decided. Update it as soon as somethi
 | Skill design | Proposed, nothing built yet | [Skill](Skill.md) |
 | MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
 | No-skill baseline run | **Not done. Must happen before the skill folder is created** | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
+| Analyses (published skill outputs) | Done — 5 pages (`Outbreak-Nowcast`, `Outbreak-Forecast`, `Clinical-Severity`, `Modeling-Assumptions-Register`, `Modeling-Integrity-Audit`), 5 skills registered (`_tools/wiki_registry.json`), 12/12 audit & wiki checks PASS | [Analyses](Analyses.md) |
 
 Next actions are in the [Roadmap](Project/Roadmap.md). Things we have not settled are in [Open Questions](Project/Open-Questions.md).
 
@@ -57,3 +58,4 @@ All figures are from the processed workbook after removing duplicate records. De
 | [Skill](Skill.md) | How the agent skill is structured, tested and evaluated |
 | [Architecture](Architecture.md) | How the skill, the MCP server and the data fit together |
 | [Wiki Guide](Wiki-Guide.md) | How to view, edit and extend this wiki |
+| [Analyses](Analyses.md) | Published outputs from analytical skills (forecasts, clinical severity, figures, and aggregate CSVs) |

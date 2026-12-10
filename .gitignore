@@ -3,3 +3,25 @@
 
 # Agent test runs (git worktrees on local branches; not for main or PRs)
 runs/
+
+# OS, R, and local scratch files
+.DS_Store
+IMG_*.jpg
+*.log
+*.tmp
+.Rhistory
+.RData
+.Rproj.user/
+
+# Local skill execution & verification outputs (never commit run artifacts)
+/nowcast_realtime/
+/forecast_4weeks/
+/severity_estimates/
+/outputs/
+/figures/
+outputs/
+figures/
+verification_summary.csv
+modeling_audit_summary.csv
+modeling_assumptions.md
+!Documentation/.attachments/**
