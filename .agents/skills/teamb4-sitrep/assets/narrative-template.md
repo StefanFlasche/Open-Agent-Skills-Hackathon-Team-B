@@ -14,6 +14,8 @@ FIGURES
   {{ward:NAME.confirmed}}, and the build script puts the figure in. This covers counts,
   percentages, rates, dates of the period, and lengths of time ({{param:period_days}} days,
   not "seven days").
+- For a length of time in days use the .days form where the brief lists one, for example
+  {{V10.days}}, which prints "1 day" or "4 days" correctly.
 - For a change between periods use the .trend form, for example {{C2.trend}}, which prints the
   direction and the size together ("up 87%"). Do not type "up" or "down" yourself.
 - Typed digits fail the check. Three things are allowed as typed text: names that contain a

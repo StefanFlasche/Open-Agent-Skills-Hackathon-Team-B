@@ -36,6 +36,8 @@ def indicator_lines(iid, e, refs):
     flag = " (provisional)" if e.get("provisional") else ""
     lines = [f"- `{{{{{iid}}}}}` = **{refs.text(iid)}**: {e['name']}{flag}"]
     subs = []
+    if "days" in e["name"].lower().split() or e["name"].lower().endswith("days"):
+        subs.append(f"`{{{{{iid}.days}}}}` = {refs.text(iid + '.days')} (the value with its unit)")
     if "change_pct" in e:
         c = e["change_pct"]
         word = "no change" if abs(c) < 0.5 else ("up" if c > 0 else "down")

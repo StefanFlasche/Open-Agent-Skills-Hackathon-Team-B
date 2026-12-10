@@ -1,6 +1,6 @@
 # Skill
 
-How the agent skill is designed, tested and evaluated. Status: **version 1 exists** in `.agents/skills/teamb4-sitrep/`, written on 10 December 2026 after its no-skill baseline, and tested once by an agent (`v01`). To use it, read [Running the Skill](Skill/Running-the-Skill.md).
+How the agent skill is designed, tested and evaluated. Status: **version 1 exists** in `.agents/skills/teamb4-sitrep/`, written on 10 December 2026 after its no-skill baseline, and tested three times by an agent (`v01` to `v03`). To use it, read [Running the Skill](Skill/Running-the-Skill.md).
 
 | Page | Use it for |
 |---|---|

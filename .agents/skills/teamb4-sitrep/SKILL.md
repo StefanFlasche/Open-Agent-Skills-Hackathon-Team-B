@@ -14,7 +14,7 @@ Produces a situation report for decision-makers as one HTML file that opens offl
 ## Inputs
 
 - **Required:** the processed outbreak workbook (`.xlsx`) with the sheets `linelist`, `contacts`, `vaccinations`, `serosurvey`, `alerts`, `facilities` and `population`. If there is a raw and a processed workbook, use the processed one. The scripts do not clean raw data.
-- **Optional:** ward boundaries as GeoJSON, one feature per ward, each with a `ward` property (for the map). If there are several GeoJSON files, use the ward one, not health zones or other areas; if there is a raw and a processed copy, use the processed one. Without it the report has no map.
+- **Optional:** ward boundaries as GeoJSON, one feature per ward, each with a `ward` property (for the map). If there are several GeoJSON files, use the ward one, not health zones or other areas (the build stops if the file is not a ward file); if there is a raw and a processed copy, use the processed one. Without it the report has no map.
 - **Optional, from the user's request:** title, place name, issuing organisation, report number, issue date, length of the reporting period in days (default 7). Do not invent an issuer, a report number or an issue date. Leave out what was not given. "For the Ministry" names the reader, not the issuer: set an issuer only when the user says who issues the report.
 
 If you cannot find the workbook, ask for it. Do not ask about anything else before starting.
@@ -59,7 +59,7 @@ Write everything to `outputs/sitrep/` in the project folder, unless the user nam
    - **Never name or describe an individual.**
    - Keep what the data shows apart from what it may mean. Word actions as suggestions for the incident team.
 
-4. **Build the report.** Name the file after the cut-off date printed in step 1.
+4. **Build the report.** Name the file after the cut-off date printed in step 1, written as `YYYY-MM-DD`. It is the last day of data, not the date in the workbook's file name.
 
    ```
    python3 scripts/build_report.py --indicators outputs/sitrep/indicators.json \
@@ -79,7 +79,7 @@ Write everything to `outputs/sitrep/` in the project folder, unless the user nam
 
    Every line must say PASS. If one fails, fix the narrative, rebuild and check again. If the narrative cannot fix it, tell the user which check failed.
 
-6. **Read your narrative once more against the brief.** The check cannot tell whether a sentence is true. For each sentence about a trend or a comparison, find the figures in the brief that support it. Correct or remove any that are not supported, then rebuild and check.
+6. **Read your narrative once more against the brief.** The check cannot tell whether a sentence is true. For each sentence about a trend or a comparison, find the figures in the brief that support it. Correct or remove any that are not supported, then rebuild and check. One careful pass is enough; do not keep polishing.
 
 7. **Reply to the user** with:
    - where the report and the other files are;

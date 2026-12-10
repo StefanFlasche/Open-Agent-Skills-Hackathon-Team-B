@@ -127,6 +127,9 @@ class Refs:
             return fmt(e["value"], e["format"])
         if parts[1] == "change":
             return fmt(abs(e["change_pct"]), "pct")
+        if parts[1] == "days":  # the value with its unit, so that 1 reads "1 day"
+            t = fmt(e["value"], e["format"])
+            return t + (" day" if t == "1" else " days")
         if parts[1] == "trend":  # direction and size together, so the direction is never typed by hand
             c = e["change_pct"]
             return "no change" if abs(c) < 0.5 else ("up " if c > 0 else "down ") + fmt(abs(c), "pct")
