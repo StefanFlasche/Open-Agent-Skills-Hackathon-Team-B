@@ -6,6 +6,10 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Decision | Reason | Decided by |
 |---|---|---|---|---|
+| D8 | 2026-12-10 | Extraction runs are logged in [Wiki Guide](../Wiki-Guide.md#data-extraction-log): a how-to section, and a log with one subsection per run titled with the run name and its findings as bullet points. | One place to see what each extraction found, next to the instructions for running it. | Team |
+| D7 | 2026-12-10 | A problem in one sheet or file never stops the extraction step. The rest is extracted, and the problem goes into an advisory (`_extraction_advisory.md`). | A pipeline should deliver what it can and say clearly what it could not. | Team |
+| D6 | 2026-12-10 | The `data-extraction-skill` is language-agnostic: it ships a specification, and the assistant writes the script in R or Python into `scripts/` at the project root. `scripts/` is git-ignored for the hackathon. | Team members work in both languages. The pull request takes skill folders only. | Team |
+| D5 | 2026-12-10 | Domain 1's first pipeline step is the `data-extraction-skill`: each sheet of the raw workbook becomes `raw/extracted_files/<file name>/<sheet name>.csv`, values as stored, with the format checked first and each run compared with the previous one. | Later steps need plain files, and a changed export (dropped or added sheets) has to be caught before it reaches them. | Team |
 | D4 | 2026-12-10 | Move the wiki into the hackathon repository as `Documentation/` and commit it to `main`. This replaces the location in D3. | Team choice; reason not recorded. Consequence: test runs can now see the wiki, see [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). | Team |
 | D3 | 2026-12-10 | Keep a living wiki in `TeamB-Wiki/`, as a DevOps-style markdown wiki with a simple local viewer. | One place for what the team knows and has decided, readable without special tools. | Team |
 | D2 | 2026-12-10 | Host the MCP server that supports the skill on a Cloudflare Worker. | Team choice. | Team |
