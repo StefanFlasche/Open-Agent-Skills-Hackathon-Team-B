@@ -84,6 +84,37 @@ python3 scripts/extract_workbook.py data-scenario-B/raw
 > [!IMPORTANT]
 > Read the advisory before using the CSVs. A dropped sheet or column, a falling row count or a hidden sheet needs a decision. Record it in the [Decision Log](Project/Decision-Log.md).
 
+## Redacting personal data (PII)
+
+Status: **Proposed**, 10 December 2026 (P11 in the [Decision Log](Project/Decision-Log.md)).
+
+The `pii-redaction` skill in `.agents/skills/` runs straight after extraction, before any other step reads the CSVs. Ask the assistant, for example, "Redact the personal data in data-scenario-B/raw/extracted_files". It:
+
+- scans every column of every extracted CSV, using its header, the data dictionary and its values, and classes it as a person name, phone number, e-mail address, personal address, ID number, date of birth, record identifier, geography, facility, quasi-identifier or other;
+- **keeps geography and facility names** (country, province, district, health zone, ward, hospital, and facility coordinates): they are not personal data in this project;
+- replaces names, phone numbers, e-mail and street addresses, ID numbers and record identifiers with keyed pseudonyms (`PER-`, `TEL-`, `EML-`, `ADR-`, `NID-` or `REC-`, then 12 hex characters), and blanks dates of birth, a person's GPS location and free-text notes;
+- gives the same name the same pseudonym in every file, so contacts and serosurvey participants still link to the cases who named them;
+- adds a first column `pii_key` (a unique row key) to each redacted file;
+- stores every original value, with its row key and pseudonym, in an encrypted vault, `_pii_vault.enc.json`, in the dataset folder (AES-256-CBC with an HMAC-SHA256 tag, so any change to the file is detected). The key is kept outside the project, in `~/.pii-vault/`;
+- writes `_pii_columns.csv` (the decision for each column, with its evidence), `_pii_report.md` (what was found and what needs a person), a line in `extracted_files/_pii_redaction_log.csv`, and an entry in the [PII redaction log](#pii-redaction-log) at the end of this page, which **lists the redacted fields**.
+
+Like extraction, the skill is language-agnostic: the assistant writes `scripts/redact_pii.R` or `scripts/redact_pii.py` from its specification (`references/pii-spec.md`). `scripts/` is git-ignored. To rerun without an assistant, from the project root:
+
+```bash
+Rscript scripts/redact_pii.R scan                         # classify the columns; changes no data
+Rscript scripts/redact_pii.R redact                       # redact and seal the vault (creates the key on the first run)
+Rscript scripts/redact_pii.R verify                       # check the vault against the redacted files
+Rscript scripts/redact_pii.R decrypt --out ~/pii-restored # restore the original files, outside the project
+```
+
+**To change a decision** (for example, to keep record identifiers as they are), edit `class` and `action` in `_pii_columns.csv`, put your name in `decided_by`, and record the decision in the [Decision Log](Project/Decision-Log.md). Files already redacted are not redacted again, so re-extract them with `--force` and run `redact`. The vault is updated for those files.
+
+> [!WARNING]
+> The key is the only way to open the vault. Back it up, never commit it, and never send it with the data. Re-extracting with `--force` puts the names back into the CSVs: run `redact` straight after.
+
+> [!IMPORTANT]
+> This is pseudonymisation, not anonymisation. The kept quasi-identifiers (age, sex, ward, dates) can still single out a person, so row-level files do not leave the team without a person checking that risk. The raw workbook, and the extracted CSVs committed before redaction, still hold the names in git history (T14 in [Open Questions](Project/Open-Questions.md)).
+
 ## Creating and maintaining column mapping configs
 
 Status: **Proposed**, 10 December 2026.
@@ -119,6 +150,8 @@ python3 .agents/skills/data-mapping-configs/scripts/manage_mappings.py validate 
 
 The line list, contacts and serosurvey sheets contain names. They are fictional, but the brief says to treat them as real personal data. Do not paste rows, names or record identifiers into wiki pages. Aggregated counts are fine.
 
+The same applies to redacted files. Pseudonyms (`PER-` and the like) and `pii_key` row keys count as record identifiers, because the key holder can link them back to a person. Never paste the vault key or the contents of the key file.
+
 ## Data extraction log
 
 One subsection per extraction run, newest first, written by the `data-extraction-skill`. Each entry gives the run's status, what changed since the previous run, and what needs a person, as counts and names of sheets and columns only. The detail is in the advisory each entry links to.
@@ -136,3 +169,29 @@ One subsection per extraction run, newest first, written by the `data-extraction
 
 One subsection per mapping run, newest first, written by the `data-mapping-configs` skill. Each entry lists the source folder, configs created or updated in `file_mappings/`, ambiguity decisions recorded, reference dataset counts, and any open `needs_review` items — as counts and names of datasets and columns only (no personal data).
 
+## PII redaction log
+
+One subsection per redaction run, newest first, written by the `pii-redaction` skill. Each entry lists the redacted fields, the columns kept as geography, facility or quasi-identifiers, and what needs a person, as counts and names of files and columns only. The detail is in the report each entry links to.
+
+### 2026-12-10 15:47 UTC: outbreak_data_2026-04-29
+
+- **Status:** Redacted. 3 of 8 data files held personal data: 7 columns redacted, 113,613 cells, 113,613 entries in the vault. Data extract date: 29 April 2026.
+- **Kept as not personal data (geography and facilities):** `alerts`: `health_zone`, `ward`; `contacts`: `health_zone`, `ward`; `facilities`: `hospital`, `ward`, `longitude`, `latitude`; `linelist`: `health_zone`, `ward`, `hospital`; `mobility`: `origin`, `destination`; `population`: `ward`; `serosurvey`: `health_zone`, `ward`; `vaccinations`: `health_zone`, `ward`.
+- **Kept, quasi-identifiers (Open: re-identification risk to be checked before row-level data leaves the team):** `contacts`: `contact_age`, `contact_sex`, `date_first_contact`, `date_last_contact`, `date_vaccination`; `linelist`: `sex`, `age`, `date_onset`, `date_reporting`, `date_test`, `date_admission`, `date_outcome`, `date_first_contact`, `date_last_contact`, `date_vaccination`; `serosurvey`: `date_sampled`, `age`, `sex`.
+- **Needs attention:**
+  - **Open:** record identifiers were pseudonymised: `linelist.csv` column `id`, `serosurvey.csv` column `participant_id`. They are not names, but they link a row to the source system. If the team decides they may stay as they are, set `action` to `keep` and `decided_by` to the person's name in `_pii_columns.csv`, then run redact on a fresh extraction.
+- **Vault:** `data-scenario-B/raw/extracted_files/outbreak_data_2026-04-29/_pii_vault.enc.json` (key id `e7be9481235e3a65`). Report: `data-scenario-B/raw/extracted_files/outbreak_data_2026-04-29/_pii_report.md`. Script: `scripts/redact_pii.R` (R).
+
+**Redacted fields:**
+
+| File | Column | What it holds | Replaced with | Cells |
+|---|---|---|---|---|
+| `contacts.csv` | `from` | Person name | `PER-` + 12 hex characters | 6,354 |
+| `contacts.csv` | `to` | Person name | `PER-` + 12 hex characters | 6,354 |
+| `linelist.csv` | `id` | Record identifier | `REC-` + 12 hex characters | 49,223 |
+| `linelist.csv` | `case_name` | Person name | `PER-` + 12 hex characters | 50,056 |
+| `serosurvey.csv` | `participant_id` | Record identifier | `REC-` + 12 hex characters | 542 |
+| `serosurvey.csv` | `contact_name` | Person name | `PER-` + 12 hex characters | 542 |
+| `serosurvey.csv` | `named_by` | Person name | `PER-` + 12 hex characters | 542 |
+
+Each redacted file also has a new first column `pii_key`, the row key that links each row to its original values in the vault.
