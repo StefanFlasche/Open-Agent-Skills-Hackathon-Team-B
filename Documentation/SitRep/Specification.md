@@ -334,7 +334,7 @@ A throwaway prototype was built on 10 December 2026 in `Documentation/_prototype
 - **Real use:** no one has clicked through it by hand, used it from the keyboard or on a touch screen.
 - **The model:** the sample narrative was written by hand by someone who knew the placeholder syntax. Whether a model writes placeholders correctly from the skill's instructions is the open part of S2.
 - **Claude desktop:** nothing has been run there (PORT-1).
-- **Chart colours:** the three series colours pass the colour-blindness checks we ran. Two of them have low contrast against white, which the table under each chart is there to cover.
+- **Chart colours:** the three series colours pass the colour-blindness checks we ran. Two of them have low contrast against white, which the table under each chart is there to cover. The skill's template has since been restyled ([D11](../Project/Decision-Log.md)): the alerts series is now `#EC6122`, which passes the same checks against the confirmed blue and reaches 3.3:1 against white. The prototype in `_prototype/` keeps the earlier look.
 
 ### What it showed about the design
 
