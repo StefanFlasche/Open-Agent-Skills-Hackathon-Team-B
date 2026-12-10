@@ -9,6 +9,7 @@ The wiki holds what the team knows and has decided. Update it as soon as somethi
 | Area | State | Where |
 |---|---|---|
 | Sample data understood and profiled | Done (first pass, 10 Dec 2026) | [Data](Data.md) |
+| Data management skills (Domain 1) | Proposed: two skills drafted, not yet through the test harness | [Data Management](Data-Management.md) |
 | SitRep structure and indicators | Proposed, needs team review | [SitRep](SitRep.md) |
 | Skill design | Proposed, nothing built yet | [Skill](Skill.md) |
 | MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
@@ -51,6 +52,7 @@ All figures are from the processed workbook after removing duplicate records. De
 |---|---|
 | [Project](Project.md) | The brief, our goals, roadmap, decisions, open questions, glossary |
 | [Data](Data.md) | Every sheet and file explained, data quality, findings, pitfalls |
+| [Data Management](Data-Management.md) | Domain 1 skills, their output files, and how those files are checked |
 | [SitRep](SitRep.md) | What the report contains and how each indicator is defined |
 | [Skill](Skill.md) | How the agent skill is structured, tested and evaluated |
 | [Architecture](Architecture.md) | How the skill, the MCP server and the data fit together |

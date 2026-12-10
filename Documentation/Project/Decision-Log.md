@@ -15,6 +15,8 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Proposal | Reason | Affects |
 |---|---|---|---|---|
+| P10 | 2026-12-10 | Domain 1 skills write to numbered folders, `outputs/01_aims/` and `outputs/02_quality/`, with the cleaning skill to follow as `outputs/03_...`. | Other domains need stable paths to read Domain 1 output, and the numbers show the order of the pipeline. | [Data Management](../Data-Management.md#output-files) |
+| P9 | 2026-12-10 | Domain 1 skills check their structured output with Z3 before writing the readable version; on a failed check no readable file is written. | The readable file then cannot disagree with what was checked, and a reader knows the stated rules held. | [Formal Checks](../Data-Management/Formal-Checks.md) |
 | P8 | 2026-12-10 | The skill must work without the MCP server, using scripts bundled in the skill folder. The MCP server is an accelerator, not a dependency. | The pull request may contain only skill folders, test runs start from a clean checkout, and reviewers may not have network access to our Worker. | [Architecture](../Architecture.md) |
 | P7 | 2026-12-10 | The MCP server serves aggregates only. No names, no record identifiers, no row-level data. | The brief says to treat names as real personal data, and a Worker is a public endpoint. | [MCP Server](../Architecture/MCP-Server.md) |
 | P6 | 2026-12-10 | Use `createMcpHandler` from the Cloudflare Agents SDK (stateless, Streamable HTTP at `/mcp`). | It is what Cloudflare's current guide and templates use. The older `McpAgent` API is marked deprecated. | [MCP Server](../Architecture/MCP-Server.md) |

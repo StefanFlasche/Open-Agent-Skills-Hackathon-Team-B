@@ -131,7 +131,7 @@ Two patterns look odd but are plausible and should be left alone:
 
 ## Raw versus processed
 
-For information; Domain 1 owns this. Only the line list differs. The processed file corrects the following and leaves blanks and duplicates as they were.
+For information; Domain 1 owns this (see [Data Management](../Data-Management.md)). Only the line list differs. The processed file corrects the following and leaves blanks and duplicates as they were.
 
 | Column | Cells changed | Raw problem | Examples in raw |
 |---|---|---|---|
