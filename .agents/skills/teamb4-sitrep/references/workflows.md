@@ -21,7 +21,7 @@ The same rules as in SKILL.md apply: scripts compute, you write; never type a fi
 5. **Response actions:** `python scripts/build_actions.py --workdir W [--log actions.csv]`
    Ask whether the user has a log of actions (IMS log, meeting notes, partner reports); one action per row with its source. Pillars: `references/pillars.json`. Pillars with no information are shown as "No information received", never as "not done".
 6. **Risk assessment** (when the product needs it):
-   `python scripts/suggest_risks.py --workdir W` drafts likelihood and consequences with rules and evidence. Show them to the user; agree changes and which categories (national, regional, global) to assess. Copy to `W/risk/risks.json` and change only `likelihood`, `consequences`, `evidence`, `categories`, `overall` (with a `reason`) and `confidence`; never type a `risk` level. Then `python scripts/render_risks.py --workdir W`. Method and wording: `references/risk-method.md`; scales: `references/scales.json`.
+   `python scripts/suggest_risks.py --workdir W` drafts likelihood and consequences with rules and evidence. Show them to the user; agree changes and which categories (national, regional, global) to assess. Copy to `W/risk/risks.json` and change only `likelihood`, `consequences`, `evidence`, `categories`, `overall` and `confidence`; never type a `risk` level. Categories with no risk questions (typically Regional and Global) take their level from the assessors as `"overall": {"Regional": {"level": "Moderate", "reason": "<one or two sentences from the assessors>"}}`. The `reason` is printed in the report as written: put only the assessors' words there, or leave it out and the draft marks it MISSING. Remove categories nobody will assess. Then `python scripts/render_risks.py --workdir W`. Method and wording: `references/risk-method.md`; scales: `references/scales.json`.
 
 ## 2. Products
 
@@ -45,7 +45,7 @@ The same rules as in SKILL.md apply: scripts compute, you write; never type a fi
 3. `python scripts/draft_don.py --workdir W --don W/report/don.md --country "Country" [--notified "On … notified WHO of …"] [--previous-don YYYY-MM-DD]`
    Drafts all seven sections from the data and `references/disease_library.json`; prints each `[MISSING: …]`.
 4. Supply each MISSING item from the user (never guess), read every `<!-- REVIEW: -->` note, keep "Situation at a glance" to one paragraph of 150–220 words, drop internal or test response entries. Style: `references/products/don-style.md`.
-5. Check, then `python scripts/md_to_html.py --md W/report/don.md --out W/report/don.html --css assets/don.css`
+5. Check, then `python scripts/md_to_html.py --md W/report/don.md --out W/report/don.html --css assets/don.css`. If the user cannot supply a MISSING item yet, add `--allow-unfinished` and say clearly that the HTML is a preview, not a releasable draft.
 6. A DON is a public WHO product; the library text and the travel and trade position need expert clearance.
 
 ### Rapid risk assessment (RRA)
@@ -63,6 +63,8 @@ The same rules as in SKILL.md apply: scripts compute, you write; never type a fi
 5. Check, then `python scripts/md_to_html.py --md W/report/eis.md --out W/report/eis.html --banner "Restricted: National IHR Focal Points. Draft for review."`
 
 ## 3. Template filling and checks (all Markdown products)
+
+- When finished, copy the report files (`W/report/*.html`, `*.md`) to the folder the user asked for, or tell them the work-folder path.
 
 - Placeholders (`{{counts.cases}}`, `{{fig:epicurve}}`, `{{table:areas1}}`, `{{?x}}…{{/x}}`, …): `references/placeholders.md`. `fill_template.py` prints the figures used, the WRITE blocks to fill and the MISSING values.
 - **Check numbers:** `python scripts/check_numbers.py --report W/report/<file>.md --indicators W/indicators/indicators.json`. Fix every FAIL; each WARN number must come from the work folder, a stated outside source, or be a fixed parameter.

@@ -111,6 +111,7 @@ def main():
     trend = ("rose" if chg > 10 else "fell" if chg < -10 else "were stable") if chg is not None else None
 
     # ---- risk sentence
+    where = lambda c: f"at the {c.lower()} level" if c.lower() in ("national", "regional", "global") else f"in {c}"
     risk_s = "[MISSING: WHO's overall risk at national, regional and global level, with confidence]"
     if R:
         ov = R.get("overall", {})
@@ -118,7 +119,7 @@ def main():
         unassessed = [k for k, v in ov.items() if v.get("level") in (None, "Not assessed")]
         conf = (R.get("confidence") or {}).get("level")
         if assessed:
-            risk_s = "WHO assesses the overall risk as " + join([f"{v.lower()} for {k}" for k, v in assessed.items()]) + (f", with {conf.lower()} confidence in the information available" if conf else "") + "."
+            risk_s = "WHO assesses the overall risk as " + join([f"{v.lower()} {where(k)}" for k, v in assessed.items()]) + (f", with {conf.lower()} confidence in the information available" if conf else "") + "."
             if unassessed:
                 risk_s += f" [MISSING: risk at {join([u.lower() for u in unassessed])} level]"
 
@@ -324,7 +325,8 @@ def main():
             if cat in todo:
                 continue
             cq = [q for q in qs if q.get("category") == cat]
-            s = f"The overall risk in {cat} is assessed as {lvl.lower()}."
+            where = lambda c: f"at the {c.lower()} level" if c.lower() in ("national", "regional", "global") else f"in {c}"
+            s = f"The overall risk {where(cat)} is assessed as {lvl.lower()}."
             if cq:
                 lv = {q["risk"] for q in cq}
                 names = [q["question"][0].lower() + q["question"][1:] for q in cq]
@@ -337,6 +339,8 @@ def main():
                 s += " This reflects the rapid growth and wide spread of the outbreak: " + sp("; ".join(e[0].lower() + e[1:] for e in ev)) + "."
             if v.get("reason"):
                 s += f" {v['reason']}"
+            elif not cq:
+                s += f" [MISSING: reasons for the {cat.lower()} risk level, as agreed by the assessors]"
             K.append(s)
         if todo:
             K.append(f"[MISSING: risk level and reasons for {join([x.lower() for x in todo])}, as agreed by the assessors]")
