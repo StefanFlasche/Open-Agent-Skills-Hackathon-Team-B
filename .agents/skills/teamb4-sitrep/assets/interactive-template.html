@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface-1: #ffffff; --surface-2: #f0f0ee; --border: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
+  --s-conf: #257de0; --s-susp: #9dc8f7; --s-line: #f47230; --s-3: #00b894; --s-4: #6a4ce2;
+  --incomplete: rgba(120,120,120,.13);
+  --seq-1:#cce3fd; --seq-2:#9dc8f7; --seq-3:#6aabf1; --seq-4:#338ced; --seq-5:#2370cd; --seq-6:#1757ac; --seq-7:#0e3d7e;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --good-text:#006c10;
+  --accent:#0f4a96;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111; --surface-1: #191919; --surface-2: #222222; --border: #333333;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+  --s-conf: #338ced; --s-susp: #1757ac; --s-line: #e76624; --s-3:#00a888; --s-4: #9887ef;
+  --incomplete: rgba(200,200,200,.10);
+  --seq-1:#0e3d7e; --seq-2:#0f4a96; --seq-3:#1757ac; --seq-4:#2370cd; --seq-5:#338ced; --seq-6:#6aabf1; --seq-7:#b6d5f8;
+  --good-text:#0aac23; --accent:#84b9f3;
+}
+* { box-sizing: border-box; }
+body { margin:0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text-primary); }
+header.top { background: var(--surface-1); border-bottom: 1px solid var(--border); padding: 18px 28px 12px; }
+header.top h1 { margin: 0 0 2px; font-size: 22px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.draft { display:inline-block; margin-top:6px; padding:2px 8px; border-radius:4px; background: var(--surface-2); border:1px solid var(--border); font-size:12px; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--surface-1); border-bottom: 1px solid var(--border); padding: 8px 28px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.bar label { font-size: 12px; color: var(--text-secondary); }
+.bar select, .bar button, .seg button { font: inherit; font-size: 13px; padding: 4px 8px; border:1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor:pointer; }
+.bar nav { display:flex; gap:2px; flex-wrap:wrap; margin-left:auto; }
+.bar nav a { font-size: 12px; color: var(--text-secondary); text-decoration:none; padding: 3px 7px; border-radius:4px; }
+.bar nav a:hover { background: var(--surface-2); color: var(--text-primary); }
+.scope { font-weight:600; font-size:13px; }
+main { max-width: 1240px; margin: 0 auto; padding: 18px 28px 60px; }
+section { background: var(--surface-1); border:1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin-bottom: 16px; scroll-margin-top: 60px; }
+section h2 { margin: 0 0 10px; font-size: 17px; }
+section h2 .num { color: var(--text-secondary); font-weight: 500; margin-right: 6px; }
+h3 { font-size: 13px; margin: 14px 0 6px; color: var(--text-primary); }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+ul.hl, ol.hl { margin: 0; padding-left: 20px; } .hl li { margin: 5px 0; }
+section.summary { border-top: 4px solid var(--accent); }
+.verdict { font-size: 16.5px; line-height: 1.55; padding: 12px 16px; border-left: 5px solid var(--st, var(--accent)); background: var(--surface-2); border-radius: 0 8px 8px 0; margin: 4px 0 4px; }
+.verdict-note { font-size: 11.5px; color: var(--text-secondary); margin: 0 0 14px; }
+.sum-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .sum-grid { grid-template-columns: 1fr; } }
+.status-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 600px) { .status-cards { grid-template-columns: 1fr 1fr; } }
+.scard { border: 1px solid var(--border); border-top: 4px solid var(--st); border-radius: 8px; padding: 9px 11px; background: var(--surface-1); }
+.scard .lab { font-size: 11.5px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .03em; }
+.scard .stat { display: inline-block; font-size: 11.5px; font-weight: 650; margin: 3px 0 2px; color: var(--text-primary); }
+.scard .stat i { font-style: normal; color: var(--st); margin-right: 4px; }
+.scard .big { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.scard .unit { font-size: 12px; color: var(--text-secondary); }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.timeline li { position: relative; padding: 0 0 12px 22px; border-left: 2px solid var(--border); margin-left: 6px; }
+.timeline li::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--c, var(--s-conf)); border: 2px solid var(--surface-1); }
+.timeline li:last-child { border-left-color: transparent; }
+.timeline .dt { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rating { display:inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 7px; border-radius: 4px; color: #191919; background: var(--rc); white-space: nowrap; }
+input[type=range] { vertical-align: middle; width: 200px; accent-color: var(--accent); }
+td.l, th.l { text-align: left; }
+.sev-hi { color: var(--critical); font-weight: 650; } .sev-md { color: var(--serious); font-weight: 650; } .sev-lo { color: var(--text-secondary); font-weight: 650; }
+.scard .det { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
+.tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .d { font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+th:first-child, td:first-child { text-align:left; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+table.sortable th { cursor: pointer; user-select:none; } table.sortable th:hover { color: var(--text-primary); }
+tr.zone-row td { font-weight: 600; background: var(--surface-2); }
+.up { color: var(--critical); } .down { color: var(--good-text); }
+.note { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
+.caveat { font-size: 12px; color: var(--text-secondary); border-left: 3px solid var(--warning); padding: 4px 10px; margin: 8px 0; background: var(--surface-2); }
+.seg { display:inline-flex; gap: 0; margin: 0 0 6px; } .seg button { border-radius:0; margin-left:-1px; font-size:12px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+svg { display:block; width:100%; height:auto; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+svg .ttl { fill: var(--text-primary); font-size: 12px; font-weight:600; }
+.legend { display:flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; background: var(--c); }
+.tip { position: fixed; pointer-events:none; z-index: 50; background: var(--surface-1); color: var(--text-primary); border:1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.45; display:none; max-width: 280px; }
+.tip b { font-weight: 650; }
+.badge { display:inline-block; font-size: 11px; padding: 0 6px; border-radius: 3px; border:1px solid var(--border); }
+.badge.crit { border-color: var(--critical); color: var(--critical); }
+.badge.warn { border-color: var(--serious); color: var(--serious); }
+.ward-path { cursor: pointer; stroke: var(--surface-1); stroke-width: 1.2; }
+.ward-path:hover { stroke: var(--text-primary); stroke-width: 2; }
+.ward-path.dim { opacity: .25; }
+footer { text-align:center; font-size: 12px; color: var(--text-secondary); padding: 10px; }
+@media print { .bar { position: static; } .bar nav, .bar button, .seg { display:none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="title"></h1>
+  <div class="sub" id="subtitle"></div>
+  <span class="draft">Draft for review, generated with AI assistance. Aggregates only; no personal data.</span>
+</header>
+
+<div class="bar">
+  <label>Health zone <select id="fZone"></select></label>
+  <label>Ward <select id="fWard"></select></label>
+  <span class="scope" id="scopeLbl"></span>
+  <button id="reset" title="Reset filter">Reset</button>
+  <button id="theme" title="Toggle light or dark">◐</button>
+  <nav>
+    <a href="#s1">Summary</a><a href="#s2">Figures</a><a href="#s3">Time</a><a href="#s4">Place</a><a href="#s5">Person</a>
+    <a href="#s6">Severity</a><a href="#s7">Surveillance</a><a href="#sActions">Actions taken</a><a href="#s8">Vaccination</a><a href="#s9">Contacts</a>
+    <a href="#sScen">Scenarios</a><a href="#sRisk">Risk</a><a href="#s11">Response gaps</a><a href="#sDQ">Data gaps &amp; quality</a><a href="#s12">Notes</a><a href="#annex">Annex</a>
+  </nav>
+</div>
+
+<main>
+<section id="s1" class="summary"><h2><span class="num">1</span>Situation at a glance <span class="note" id="sumScope" style="font-weight:400"></span></h2>
+  <div class="verdict" id="verdict"></div>
+  <p class="verdict-note">Summary generated from the surveillance data. It is a reading of the data, not a formal risk assessment.</p>
+  <div class="sum-grid">
+    <div class="status-cards" id="statusCards"></div>
+    <div><h3 style="margin-top:0">Last 4 weeks: daily validated alerts and confirmed cases by reporting date</h3><div id="sumTrend"></div>
+      <p class="note">Neither series depends on the onset-to-report delay. Confirmed counts dip in the last days (<span data-t="awaitTxt"></span>) because most reports from those days are still awaiting a test.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <div><h3>Key findings</h3><ul class="hl" id="highlights"></ul></div>
+    <div><h3>Priority actions to consider</h3><ol class="hl" id="sumActions"></ol><p class="note">Suggestions for the incident team, not instructions. Full list under <a href="#s11">Response gaps, risks and suggested actions</a>.</p></div>
+  </div>
+</section>
+
+<section id="s2"><h2><span class="num">2</span>Headline figures</h2>
+  <div class="tiles" id="tiles"></div>
+  <table id="headTbl"></table>
+  <p class="note">Period: <span data-t="perLong"></span>, compared with <span data-t="prevLong"></span>. Change not shown where the previous period is under 10. Period counts exclude records with no date for that event (shown in the right-hand column).</p>
+</section>
+
+<section id="s3"><h2><span class="num">3</span>Epidemiological situation: time</h2>
+  <div class="seg" id="basisSeg"><button data-v="onset" class="on">By date of onset</button><button data-v="report">By date of reporting</button><button data-v="test">By date of test</button></div>
+  <div class="legend" id="epiLegend"></div>
+  <div id="epicurve"></div>
+  <div class="caveat" id="epiCaveat"></div>
+  <h3>Validated alerts per day (not affected by reporting delay)</h3>
+  <div id="alertsChart"></div>
+  <p id="timeText"></p>
+</section>
+
+<section id="s4"><h2><span class="num">4</span>Epidemiological situation: place</h2>
+  <div class="grid2">
+    <div>
+      <div class="seg" id="mapSeg"><button data-v="rate" class="on">Rate /100k</button><button data-v="p7">Cases, last 7 days</button><button data-v="inv">Investigation rate</button><button data-v="cov">Vaccine coverage</button></div>
+      <div id="map"></div>
+      <div id="mapLegend" class="legend"></div>
+      <p class="note">Click a ward to filter the whole report. † population under 10,000: rates are unstable.</p>
+    </div>
+    <div>
+      <h3 id="placeTblTitle"></h3>
+      <table id="placeTbl"></table>
+      <p id="placeText"></p>
+    </div>
+  </div>
+</section>
+
+<section id="s5"><h2><span class="num">5</span>Epidemiological situation: person</h2>
+  <div class="grid2">
+    <div><div class="legend"><span style="--c:var(--s-conf)">Female</span><span style="--c:var(--s-line)">Male</span><span style="--c:var(--text-secondary)">Sex unknown</span></div><div id="ageSex"></div></div>
+    <div><table id="ageTbl"></table><p id="personText"></p></div>
+  </div>
+</section>
+
+<section id="s6"><h2><span class="num">6</span>Severity and hospital capacity</h2>
+  <div class="grid2">
+    <div>
+      <h3>Deaths by week of death (confirmed and suspected)</h3>
+      <div id="deathsChart"></div>
+      <table id="sevTbl"></table>
+      <p id="sevText"></p>
+    </div>
+    <div>
+      <h3>Estimated patients in hospital against outbreak beds</h3>
+      <div id="bedsChart"></div>
+      <div class="caveat">An <b>estimate</b>, not measured occupancy: people with a hospital and no outcome or outcome date. No discharge date exists, about 5% of outcomes were blanked, and some counted are "not a case". Check against hospital bed returns.</div>
+    </div>
+  </div>
+</section>
+
+<section id="s7"><h2><span class="num">7</span>Surveillance and laboratory</h2>
+  <div class="grid2">
+    <div><h3>Surveillance funnel</h3><table id="funnelTbl"></table>
+      <h3>Test positivity by date of test</h3><div id="posChart"></div></div>
+    <div><h3>Investigation rate by ward (cumulative)</h3><div id="invChart"></div></div>
+  </div>
+  <p id="survText"></p>
+</section>
+
+<section id="sActions"><h2><span class="num"></span>Response: actions taken to date</h2>
+  <div class="grid2">
+    <div><h3>Timeline</h3><ul class="timeline" id="actTimeline"></ul></div>
+    <div><h3>Response activity</h3><table id="actTbl"></table></div>
+  </div>
+  <div class="caveat">Actions come from two sources: activity visible in the surveillance data, and the actions log supplied by the response team (marked "log"). <span data-t="noInfo"></span></div>
+</section>
+
+<section id="s8"><h2><span class="num">8</span>Response: vaccination</h2>
+  <div class="grid2">
+    <div><h3>Cumulative vaccine coverage</h3><div id="vacChart"></div><p id="vacText"></p></div>
+    <div><h3>Ward incidence against vaccine coverage</h3><div id="vacScatter"></div>
+      <p class="note">Dashed lines: city terciles. Top-left box: top third for incidence, bottom third for coverage. This is a targeting view, <b>not</b> an estimate of vaccine effectiveness.</p></div>
+  </div>
+</section>
+
+<section id="s9"><h2><span class="num">9</span>Response: contact tracing</h2>
+  <div class="grid2"><table id="ctTbl"></table><p id="ctText"></p></div>
+</section>
+
+<section id="s10"><h2><span class="num">10</span>Transmission and outlook</h2><p id="outlook"></p></section>
+
+<section id="sScen"><h2><span class="num"></span>Possible evolution: illustrative scenarios for the next 2 weeks</h2>
+  <div class="caveat"><b>Illustrative scenarios, not a forecast.</b> Each one applies a constant weekly change to the confirmed cases reported in the latest week. They take no account of vaccination, immunity, behaviour change, testing capacity or under-detection, and carry no probabilities. They show the size of the challenge under different trajectories. Replace them with the modelling team's projections when available.</div>
+  <div class="grid2">
+    <div><div class="legend" id="scenLegend"></div><div id="scenChart"></div>
+      <p style="margin:8px 0 0"><label class="note">Custom scenario, weekly change: <input type="range" id="scenSlider" min="-50" max="150" step="5" value="20"> <b id="scenVal" style="color:var(--text-primary)"></b></label></p></div>
+    <div><table id="scenTbl"></table><p id="scenText"></p></div>
+  </div>
+</section>
+
+<section id="sRisk"><h2><span class="num"></span>Impact and likelihood analysis</h2>
+  <div class="caveat"><b>Draft for the incident team to validate.</b> Likelihood (next 2 to 4 weeks) and consequences are scored on the WHO categorical scales by the data-driven rule shown in each row; the risk level is read from the WHO risk matrix. This is an operational risk register, not a formal rapid risk assessment.</div><div id="rraBox"></div>
+  <div class="grid2" style="grid-template-columns: 1fr 1.6fr">
+    <div><div id="riskMatrix"></div><div class="legend" id="riskLegend"></div></div>
+    <div><table id="riskTbl"></table></div>
+  </div>
+</section>
+
+<section id="s11"><h2><span class="num">11</span>Response gaps, risks and suggested actions</h2>
+  <p class="note">Suggestions for the incident team to consider, derived from the sections above. Not instructions or resource decisions.</p>
+  <ul class="hl" id="gaps"></ul></section>
+
+<section id="sDQ"><h2><span class="num"></span>Information gaps and data quality issues</h2>
+  <h3>Information gaps: what the data cannot tell us</h3>
+  <table id="infoGaps"></table>
+  <h3>The same checks at each cleaning stage (all areas)</h3>
+  <p id="dqStageText" style="margin:0 0 6px"></p>
+  <table id="dqStageTbl"></table>
+  <p class="note">Received: the line list as supplied. Standardised: codes, spellings, ages and date formats made consistent. Cleaned: after staged de-duplication, the basis for every figure in this report.</p>
+  <h3>Issues remaining in the cleaned data and how this report handles them <span class="note" id="dqScope" style="font-weight:400"></span></h3>
+  <table id="dqTbl"></table>
+  <h3>Completeness of key fields</h3>
+  <div id="dqChart"></div>
+  <p class="note">Share of de-duplicated records with the field present, for the current selection.</p>
+</section>
+
+<section id="s12"><h2><span class="num">12</span>Data notes and limitations</h2><ul class="hl" id="notes"></ul></section>
+
+<section id="annex"><h2><span class="num">Annex</span>Ward table</h2>
+  <p class="note">Click a column header to sort; click a row to filter the report. Rows outside the current filter are greyed.</p>
+  <table id="annexTbl" class="sortable"></table></section>
+</main>
+<footer id="foot"></footer>
+<div class="tip" id="tip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+
+// ---------------- helpers ----------------
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('en-GB');
+const fmt = n => nf.format(Math.round(n));
+const pct = (x, force1) => !isFinite(x) ? '–' : (force1 || Math.abs(x) < 10 ? x.toFixed(1) : Math.round(x)) + '%';
+const sum = a => a.reduce((s, x) => s + x, 0);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHSL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const isoD = s => new Date(s + 'T00:00:00Z');
+const dmon = s => { const d = isoD(s); return d.getUTCDate() + ' ' + MONTHSL[d.getUTCMonth()]; };
+const dlong = s => dmon(s) + ' ' + isoD(s).getUTCFullYear();
+const rngS = (a, b) => { const x = isoD(a), y = isoD(b); return x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}–${y.getUTCDate()} ${MONTHS[y.getUTCMonth()]}` : `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}–${y.getUTCDate()} ${MONTHS[y.getUTCMonth()]}`; };
+const rngL = (a, b) => { const x = isoD(a), y = isoD(b); return x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}–${dmon(b)}` : `${dmon(a)}–${dmon(b)}`; };
+const addD = (s, k) => new Date(isoD(s).getTime() + k * 864e5).toISOString().slice(0, 10);
+const HAS = D.has || {}, A1 = D.meta.labels.area1, A2 = D.meta.labels.area2;
+const plural = s => /s$/.test(s) ? s : /y$/.test(s) ? s.slice(0, -1) + 'ies' : s + 's';
+const T = {
+  place: D.meta.place, cut: dlong(D.meta.cutoff), cutMon: dmon(D.meta.cutoff),
+  per: rngS(...D.meta.period), prev: rngS(...D.meta.prev),
+  perLong: `${dmon(D.meta.period[0])} to ${dlong(D.meta.period[1])}`, prevLong: `${dmon(D.meta.prev[0])} to ${dmon(D.meta.prev[1])}`,
+  awaitTxt: D.meta.awaitRange ? rngL(...D.meta.awaitRange) : 'the latest days',
+  noInfo: (D.actions.noInfo || []).length ? `No information was supplied for: ${D.actions.noInfo.join(', ')}. Add it before release.` : '',
+  nextWk: [[addD(D.meta.cutoff, 1), addD(D.meta.cutoff, 7)], [addD(D.meta.cutoff, 8), addD(D.meta.cutoff, 14)]].map(([a, b]) => [a, b].map(s => isoD(s).getUTCDate() + " " + MONTHS[isoD(s).getUTCMonth()])),
+};
+const INC = D.meta.incompleteDays || 10;
+// Rename the prototype's area words ("ward", "health zone") to the data's own labels, in visible text only.
+function relabel(root) {
+  const a1 = A1.toLowerCase(), a2 = A2.toLowerCase();
+  if (a1 === 'health zone' && a2 === 'ward') return;
+  const map = { 'health zones': plural(a1), 'health zone': a1, 'zones': plural(a1), 'zone': a1, 'wards': plural(a2), 'ward': a2 };
+  const re = /\b(health zones?|zones?|wards?)\b/gi;
+  const names = new Set([...D.zones, ...D.wards.map(w => w.ward)]);
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n; while ((n = tw.nextNode())) {
+    if (/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) || names.has(n.nodeValue.trim())) continue;
+    const v = n.nodeValue.replace(re, w => { const r = map[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r; });
+    if (v !== n.nodeValue) n.nodeValue = v;
+  }
+}
+const START = new Date(D.meta.start + 'T00:00:00Z');
+const NDAYS = D.series.conf_onset[D.wards[0].ward].length;
+const DAYS = Array.from({length: NDAYS}, (_, i) => new Date(START.getTime() + i * 864e5));
+const dlab = d => d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];
+const dayIdx = iso => Math.round((new Date(iso + 'T00:00:00Z') - START) / 864e5);
+const VAC_IDX = Math.max(1, dayIdx(D.meta.vacStart));
+const P0 = NDAYS - 7, Q0 = NDAYS - 14;           // this period = last 7 days, previous = 7 before
+const SMALL = D.meta.smallPop || 10000;
+const AG = D.meta.ageGroups || ['0-4','5-14','15-64','65+'];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function change(cur, prev) {
+  if (prev < 10) return '<span class="note">–</span>';
+  const c = 100 * (cur - prev) / prev, cls = c > 0 ? 'up' : c < 0 ? 'down' : '';
+  return `<span class="${cls}">${c > 0 ? '▲ +' : c < 0 ? '▼ ' : ''}${Math.round(c)}%</span>`;
+}
+const chg = (cur, prev) => prev < 10 ? null : 100 * (cur - prev) / prev;
+
+// ---------------- selection ----------------
+const S = { zone: 'all', ward: 'all', basis: 'onset', map: 'rate', custom: 20 };
+const sel = () => D.wards.filter(w => (S.zone === 'all' || w.zone === S.zone) && (S.ward === 'all' || w.ward === S.ward));
+const scopeName = () => S.ward !== 'all' ? `${S.ward} ward (${S.zone} zone)` : S.zone !== 'all' ? `${S.zone} health zone` : T.place;
+function series(key, ws) { const out = new Array(NDAYS).fill(0); ws.forEach(w => D.series[key][w.ward].forEach((v, i) => out[i] += v)); return out; }
+const per = (a, lo, hi) => sum(a.slice(lo, hi));
+const agg = (ws, f) => sum(ws.map(f));
+function wardStats(w) {
+  const s = k => D.series[k][w.ward];
+  const al = sum(s('alerts')), inv = sum(s('investigated'));
+  const doses = sum(s('doses'));
+  return { ...w, rate: 1e5 * w.confCum / w.pop, p7: per(s('conf_report'), P0), prev7: per(s('conf_report'), Q0, P0),
+    p7rate: 1e5 * per(s('conf_report'), P0) / w.pop, inv: 100 * inv / al, alerts: al, investigated: inv,
+    doses, cov: 100 * doses / w.pop, deathsP: per(s('deaths'), P0) };
+}
+const ALLW = D.wards.map(wardStats);
+const WS = Object.fromEntries(ALLW.map(w => [w.ward, w]));
+const tercile = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(q * (s.length - 1) + 0.5)]; };
+const RATE_HI = tercile(ALLW.map(w => w.rate), 2/3), COV_LO = tercile(ALLW.map(w => w.cov), 1/3);
+const hiLow = ALLW.filter(w => w.rate >= RATE_HI && w.cov <= COV_LO);
+
+// ---------------- tooltip ----------------
+const tip = $('tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.getAttribute('data-tip');
+  tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+
+// ---------------- chart primitives (SVG strings) ----------------
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+function yAxis(W, H, m, ymax, fmtY = fmt, ticks = 4) {
+  let s = '';
+  for (let i = 0; i <= ticks; i++) {
+    const v = ymax * i / ticks, y = H - m.b - (H - m.t - m.b) * i / ticks;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/>` +
+         `<text x="${m.l - 6}" y="${y + 3.5}" text-anchor="end">${fmtY(v)}</text>`;
+  }
+  return s;
+}
+function xDates(W, H, m, n, step = 7) {
+  const bw = (W - m.l - m.r) / n; let s = '';
+  for (let i = 0; i < n; i += step) s += `<text x="${m.l + bw * (i + .5)}" y="${H - m.b + 15}" text-anchor="middle">${dlab(DAYS[i])}</text>`;
+  return s;
+}
+// stacked daily bars with optional incomplete shading and vaccination marker
+function dailyBars(stacks, { shadeFrom = null, shadeLabel = '', H = 260, vac = true, tipExtra = () => '', W = 940, xStep = 7 } = {}) {
+  const m = { l: 46, r: 10, t: 22, b: 26 };
+  const tot = DAYS.map((_, i) => sum(stacks.map(s => s.values[i])));
+  const ymax = niceMax(Math.max(...tot));
+  const bw = (W - m.l - m.r) / NDAYS, ih = H - m.t - m.b, sy = v => ih * v / ymax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  if (shadeFrom !== null) s += `<rect x="${m.l + bw * shadeFrom}" y="${m.t - 16}" width="${bw * (NDAYS - shadeFrom)}" height="${ih + 16}" fill="var(--incomplete)"/>` +
+    `<text x="${W - m.r - 4}" y="${m.t - 5}" text-anchor="end" class="ttl" style="font-weight:500;fill:var(--text-secondary)">${shadeLabel}</text>`;
+  s += yAxis(W, H, m, ymax);
+  DAYS.forEach((d, i) => {
+    let y = H - m.b;
+    stacks.forEach((st, k) => {
+      const h = sy(st.values[i]); if (h <= 0) return;
+      const top = k === stacks.length - 1 || stacks.slice(k + 1).every(o => o.values[i] === 0);
+      const gap = k > 0 ? 1 : 0;
+      s += `<rect x="${m.l + bw * i + 1}" y="${y - h}" width="${Math.max(bw - 2, 1)}" height="${Math.max(h - gap, .5)}" rx="${top ? 1.5 : 0}" fill="${st.color}"/>`;
+      y -= h;
+    });
+  });
+  if (vac && VAC_IDX >= 0) { const x = m.l + bw * VAC_IDX; s += `<line x1="${x}" x2="${x}" y1="${m.t - 4}" y2="${H - m.b}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/><text x="${x + 4}" y="${m.t + 6}" style="fill:var(--text-primary)">Vaccination starts ${dlab(DAYS[VAC_IDX])}</text>`; }
+  s += xDates(W, H, m, NDAYS, xStep);
+  DAYS.forEach((d, i) => {
+    const t = `<b>${dlab(d)} ${d.getUTCFullYear()}</b><br>` + stacks.map(st => `${esc(st.label)}: ${fmt(st.values[i])}`).join('<br>') + tipExtra(i) +
+      (shadeFrom !== null && i >= shadeFrom ? '<br><i>Incomplete: reporting delay</i>' : '');
+    s += `<rect x="${m.l + bw * i}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(t)}"/>`;
+  });
+  return s + '</svg>';
+}
+function lineChart(lines, { H = 200, ymax = null, fmtY = fmt, refLine = null, xStep = 7, from = 0, W = 940 } = {}) {
+  const m = { l: 46, r: 70, t: 14, b: 26 }, n = NDAYS - from;
+  const vals = lines.flatMap(l => l.values.slice(from).filter(v => v !== null));
+  ymax = ymax ?? niceMax(Math.max(...vals));
+  const bw = (W - m.l - m.r) / n, ih = H - m.t - m.b;
+  const X = i => m.l + bw * (i - from + .5), Y = v => H - m.b - ih * v / ymax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">` + yAxis(W, H, m, ymax, fmtY);
+  if (refLine) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(refLine.v)}" y2="${Y(refLine.v)}" stroke="var(--text-primary)" stroke-dasharray="4 3"/><text x="${W - m.r + 4}" y="${Y(refLine.v) + 4}">${refLine.label}</text>`;
+  lines.forEach(l => {
+    let d = '', pen = false;
+    for (let i = from; i < NDAYS; i++) { const v = l.values[i]; if (v === null) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; }
+    s += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" stroke-linejoin="round"/>`;
+    let li = NDAYS - 1; while (li >= from && l.values[li] === null) li--;
+    if (li >= from) s += `<circle cx="${X(li)}" cy="${Y(l.values[li])}" r="4" fill="${l.color}" stroke="var(--surface-1)" stroke-width="2"/><text x="${X(li) + 8}" y="${Y(l.values[li]) + 4}" style="fill:var(--text-primary)">${esc(l.label)}</text>`;
+  });
+  for (let i = from; i < NDAYS; i += xStep) s += `<text x="${X(i)}" y="${H - m.b + 15}" text-anchor="middle">${dlab(DAYS[i])}</text>`;
+  for (let i = from; i < NDAYS; i++) {
+    const t = `<b>${dlab(DAYS[i])} ${DAYS[i].getUTCFullYear()}</b><br>` + lines.map(l => `${esc(l.label)}: ${l.values[i] === null ? '–' : (l.tipFmt || fmtY)(l.values[i])}`).join('<br>');
+    s += `<rect x="${X(i) - bw / 2}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(t)}"/>`;
+  }
+  return s + '</svg>';
+}
+function hbars(rows, { max, fmtV = fmt, ref = null, rowH = 18, labelW = 120, color = () => 'var(--s-conf)' }) {
+  const W = 460, m = { l: labelW, r: 60, t: ref ? 16 : 4, b: 4 }, H = m.t + m.b + rows.length * rowH;
+  const sx = v => (W - m.l - m.r) * Math.min(v, max) / max;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  rows.forEach((r, i) => {
+    const y = m.t + i * rowH;
+    s += `<text x="${m.l - 6}" y="${y + rowH / 2 + 4}" text-anchor="end" style="fill:var(--text-primary)">${esc(r.label)}</text>` +
+      `<rect x="${m.l}" y="${y + 3}" width="${Math.max(sx(r.v), 1)}" height="${rowH - 6}" rx="2" fill="${color(r)}"/>` +
+      `<text x="${m.l + sx(r.v) + 5}" y="${y + rowH / 2 + 4}">${fmtV(r.v)}${r.flag || ''}</text>` +
+      `<rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent" data-tip="${esc(r.tip)}"/>`;
+  });
+  if (ref) { const x = m.l + sx(ref.v); s += `<line x1="${x}" x2="${x}" y1="${m.t - 4}" y2="${H}" stroke="var(--text-primary)" stroke-dasharray="4 3"/><text x="${x}" y="${m.t - 6}" text-anchor="middle">${ref.label}</text>`; }
+  return s + '</svg>';
+}
+
+// ---------------- render sections ----------------
+function render() {
+  const ws = sel(), wss = ws.map(w => WS[w.ward]);
+  const city = S.zone === 'all' && S.ward === 'all';
+  $('scopeLbl').textContent = 'Showing: ' + scopeName();
+  const pop = agg(ws, w => w.pop);
+  const se = k => series(k, ws);
+  const cOn = se('conf_onset'), sOn = se('susp_onset'), cRep = se('conf_report'), cTest = se('conf_test'), nTest = se('neg_test');
+  const alerts = se('alerts'), inv = se('investigated'), val = se('validated'), doses = se('doses'), deaths = se('deaths'), adm = se('admissions');
+  const confCum = agg(ws, w => w.confCum), susp = agg(ws, w => w.suspected);
+  const deathsCum = agg(ws, w => w.deathsCum), admCum = agg(ws, w => w.admCum);
+  const H = {
+    alerts: [sum(alerts), per(alerts, P0), per(alerts, Q0, P0), 0],
+    validated: [sum(val), per(val, P0), per(val, Q0, P0), 0],
+    conf: [confCum, per(cRep, P0), per(cRep, Q0, P0), agg(ws, w => w.confNoReportDate)],
+    susp: [susp, null, null, 0],
+    adm: [admCum, per(adm, P0), per(adm, Q0, P0), agg(ws, w => w.admNoDate)],
+    deaths: [deathsCum, per(deaths, P0), per(deaths, Q0, P0), agg(ws, w => w.deathsNoDate)],
+    doses: [sum(doses), per(doses, P0), per(doses, Q0, P0), 0],
+    contacts: [agg(ws, w => w.contacts), null, null, 0],
+  };
+  const invRate = 100 * sum(inv) / sum(alerts);
+  const cov = 100 * sum(doses) / pop;
+  const posP = 100 * per(cTest, P0) / (per(cTest, P0) + per(nTest, P0));
+  const posPrev = 100 * per(cTest, Q0, P0) / (per(cTest, Q0, P0) + per(nTest, Q0, P0));
+  const posCum = 100 * sum(cTest) / (sum(cTest) + sum(nTest));
+  const hosp = D.hospitals.filter(h => city || ws.some(w => w.ward === h.ward));
+  const ref = D.hospitals.find(h => h.type === 'referral');
+  const estIn = sum(hosp.map(h => h.est)), beds = sum(hosp.map(h => h.beds));
+  const contacts = H.contacts[0], ctActive = agg(ws, w => w.contactsActive), ctLost = agg(ws, w => w.contactsLost), ctCase = agg(ws, w => w.contactsCase), ctReg = agg(ws, w => w.contactsRegisterUnder);
+  // age
+  const ageSex = {}; ['f','m','unknown'].forEach(sx => { ageSex[sx] = {}; [...AG, 'unknown'].forEach(a => ageSex[sx][a] = agg(ws, w => w.ageSex[sx][a])); });
+  const ageTot = a => ageSex.f[a] + ageSex.m[a] + ageSex.unknown[a];
+  const popAge = a => agg(ws, w => w.popAge[a]);
+  const ageRate = a => 1e5 * ageTot(a) / popAge(a);
+  const ages = ws.flatMap(w => w.ages).sort((a, b) => a - b);
+  const q = p => ages.length ? ages[Math.floor(p * (ages.length - 1))] : NaN;
+
+  // ---- 0. header
+  $('title').textContent = D.meta.title + ': Situation Report';
+  $('subtitle').innerHTML = `${D.meta.issuedLong ? 'Issued ' + D.meta.issuedLong + ' · ' : ''}${D.meta.issuer ? D.meta.issuer + ' · ' : ''}<b>Data to the end of ${T.cut}</b> · Reporting period ${T.perLong}, compared with ${T.prevLong}`;
+
+  // ---- 2. tiles & headline table
+  const tiles = [
+    ['Confirmed cases', H.conf[0], `${fmt(H.conf[1])} reported this week`, chg(H.conf[1], H.conf[2])],
+    ['Awaiting test (suspected)', susp, 'reported ' + T.awaitTxt, null],
+    ['Validated alerts this week', H.validated[1], `previous week ${fmt(H.validated[2])}`, chg(H.validated[1], H.validated[2])],
+    ['Hospital admissions', admCum, `${fmt(H.adm[1])} this week`, chg(H.adm[1], H.adm[2])],
+    ['Deaths', deathsCum, `${fmt(H.deaths[1])} this week`, chg(H.deaths[1], H.deaths[2])],
+    ['Vaccine coverage', null, `${fmt(sum(doses))} doses`, null, pct(cov)],
+  ];
+  $('tiles').innerHTML = tiles.map(([k, v, d, c, txt]) => `<div class="tile"><div class="k">${k}</div><div class="v">${txt || fmt(v)}</div><div class="d">${d}${c === null ? '' : ` · <span class="${c > 0 ? 'up' : 'down'}">${c > 0 ? '▲ +' : '▼ '}${Math.round(c)}%</span>`}</div></div>`).join('');
+  const hrow = (lab, r, note = '') => `<tr><td>${lab}</td><td>${fmt(r[0])}</td><td>${r[1] === null ? '–' : fmt(r[1])}</td><td>${r[2] === null ? '–' : fmt(r[2])}</td><td>${r[1] === null ? '–' : change(r[1], r[2])}</td><td class="note">${[r[3] ? fmt(r[3]) + ' undated' : '', note].filter(Boolean).join('; ')}</td></tr>`;
+  $('headTbl').innerHTML = `<tr><th>Indicator</th><th>Cumulative</th><th>${T.per}</th><th>${T.prev}</th><th>Change</th><th>Note</th></tr>` +
+    hrow('Alerts raised', H.alerts, 'includes other illnesses') + hrow('Validated alerts', H.validated) +
+    hrow('Confirmed cases (by reporting date)', H.conf) + hrow('Suspected cases awaiting test', H.susp) +
+    hrow('Hospital admissions', H.adm, 'confirmed + suspected') + hrow('Deaths', H.deaths, 'confirmed + suspected') +
+    hrow('Vaccine doses', H.doses) + hrow('Contacts listed', H.contacts, 'by ward of naming case');
+
+  // ---- 3. time
+  const basis = { onset: ['Confirmed, by date of onset', cOn], report: ['Confirmed, by date of reporting', cRep], test: ['Confirmed, by date of test', cTest] }[S.basis];
+  const stacks = [{ label: basis[0], values: basis[1], color: 'var(--s-conf)' }];
+  if (S.basis === 'onset') stacks.push({ label: 'Suspected (awaiting test), by onset', values: sOn, color: 'var(--s-susp)' });
+  $('epiLegend').innerHTML = stacks.map(s => `<span style="--c:${s.color}">${s.label}</span>`).join('') + (S.basis === 'onset' ? `<span style="--c:var(--incomplete)">Last ${INC} days: incomplete</span>` : '');
+  $('epicurve').innerHTML = dailyBars(stacks, { shadeFrom: S.basis === 'onset' ? NDAYS - INC : null, shadeLabel: 'Incomplete: cases not yet reported' });
+  const noOnset = confCum - sum(cOn);
+  $('epiCaveat').innerHTML = S.basis === 'onset'
+    ? `<b>The fall in the last ${INC} days is not a decline.</b> A case is reported a median of ${D.delays.onsetReport[0]} days after onset (middle half ${D.delays.onsetReport[1]}–${D.delays.onsetReport[2]}), so people who fell ill recently are mostly not yet in the line list. Use reporting-date counts and validated alerts for the trend. ${fmt(noOnset)} confirmed cases (${pct(100 * noOnset / confCum)}) have no onset date and are not shown.`
+    : `Counts by ${S.basis === 'report' ? 'reporting' : 'test'} date show the recent trend without the onset-delay artefact, but also reflect surveillance and laboratory activity.`;
+  $('alertsChart').innerHTML = lineChart([
+    { label: 'Validated alerts', values: val, color: 'var(--s-line)' },
+    { label: 'Line-list records by onset', values: se('rec_onset').map((v, i) => i >= NDAYS - INC ? null : v), color: 'var(--s-conf)' },
+  ], { H: 190 });
+  const cChg = chg(H.conf[1], H.conf[2]), vChg = chg(H.validated[1], H.validated[2]);
+  const firstCase = cOn.findIndex(v => v > 0);
+  $('timeText').innerHTML = `The first confirmed case in ${scopeName()} had onset on ${dlab(DAYS[firstCase])}. ` +
+    `${fmt(H.conf[1])} confirmed cases were reported in the week to ${T.cutMon} against ${fmt(H.conf[2])} the week before` + (cChg === null ? '. ' : ` (${cChg > 0 ? '+' : ''}${Math.round(cChg)}%). `) +
+    `Validated alerts, which do not depend on the reporting delay, ${vChg === null ? 'were ' + fmt(H.validated[1]) : (vChg >= 0 ? 'rose ' : 'fell ') + Math.abs(Math.round(vChg)) + '%'} over the same weeks. ` +
+    `Test positivity was ${pct(posP)} for tests done in the period (${pct(posPrev)} the week before; ${pct(posCum)} cumulative). ` +
+    '';
+
+  // ---- 4. place
+  if (HAS.map) renderMap(ws);
+  const zoneView = S.zone === 'all';
+  const units = zoneView
+    ? D.zones.map(z => { const zw = ALLW.filter(w => w.zone === z); return { name: z, pop: sum(zw.map(w => w.pop)), cum: sum(zw.map(w => w.confCum)), p7: sum(zw.map(w => w.p7)), prev7: sum(zw.map(w => w.prev7)), inv: 100 * sum(zw.map(w => w.investigated)) / sum(zw.map(w => w.alerts)), small: false }; })
+    : ALLW.filter(w => w.zone === S.zone).map(w => ({ name: w.ward, pop: w.pop, cum: w.confCum, p7: w.p7, prev7: w.prev7, inv: w.inv, small: w.pop < SMALL }));
+  units.forEach(u => u.rate = 1e5 * u.cum / u.pop);
+  units.sort((a, b) => b.rate - a.rate);
+  $('placeTblTitle').textContent = zoneView ? 'Confirmed cases by health zone' : `Confirmed cases by ward, ${S.zone} zone`;
+  $('placeTbl').innerHTML = `<tr><th>${zoneView ? 'Health zone' : 'Ward'}</th><th>Population</th><th>Confirmed</th><th>Rate /100k</th><th>Last 7 d</th><th>Change</th><th>Investigated</th></tr>` +
+    units.map(u => `<tr${S.ward === u.name ? ' style="font-weight:600"' : ''}><td>${u.name}${u.small ? ' †' : ''}</td><td>${fmt(u.pop)}</td><td>${fmt(u.cum)}</td><td>${fmt(u.rate)}</td><td>${fmt(u.p7)}</td><td>${change(u.p7, u.prev7)}</td><td>${pct(u.inv)}</td></tr>`).join('');
+  const big = units.filter(u => !u.small);
+  const topR = big[0], topInc = [...big].filter(u => u.prev7 >= 10).sort((a, b) => (b.p7 / b.prev7) - (a.p7 / a.prev7))[0];
+  const topCount = [...units].sort((a, b) => b.cum - a.cum)[0];
+  $('placeText').innerHTML = `${topCount.name} has the most confirmed cases (${fmt(topCount.cum)}); ${topR.name} has the highest rate among ${zoneView ? 'zones' : 'wards of 10,000 or more'} (${fmt(topR.rate)} per 100,000). ` +
+    (topInc ? `The fastest week-on-week increase in reported cases is in ${topInc.name} (${change(topInc.p7, topInc.prev7)}). ` : '') +
+    (zoneView ? '' : (units.some(u => u.small) ? 'Wards marked † have under 10,000 residents; their rates rest on small counts. ' : '')) +
+    `A ward that investigates fewer alerts will find fewer cases, so read low rates alongside the investigation rate.`;
+
+  // ---- 5. person
+  {
+    const W = 460, rowH = 34, m = { l: 60, r: 50, t: 6, b: 6 }, groups = [...AG, 'unknown'];
+    const mx = niceMax(Math.max(...groups.flatMap(a => [ageSex.f[a], ageSex.m[a], ageSex.unknown[a]])));
+    const Hh = m.t + m.b + groups.length * rowH, sx = v => (W - m.l - m.r) * v / mx;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}">`;
+    groups.forEach((a, i) => {
+      const y = m.t + i * rowH;
+      s += `<text x="${m.l - 8}" y="${y + rowH / 2 + 4}" text-anchor="end" style="fill:var(--text-primary)">${a === 'unknown' ? 'Age unknown' : a}</text>`;
+      [['f', 'var(--s-conf)'], ['m', 'var(--s-line)'], ['unknown', 'var(--text-secondary)']].forEach(([sx_, c], k) => {
+        const v = ageSex[sx_][a], yy = y + 3 + k * 9.5;
+        s += `<rect x="${m.l}" y="${yy}" width="${Math.max(sx(v), 1)}" height="8" rx="2" fill="${c}"/><text x="${m.l + sx(v) + 4}" y="${yy + 7.5}" style="font-size:10px">${fmt(v)}</text>`;
+      });
+      s += `<rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent" data-tip="${esc(`<b>${a === 'unknown' ? 'Age unknown' : 'Age ' + a}</b><br>Female: ${fmt(ageSex.f[a])}<br>Male: ${fmt(ageSex.m[a])}<br>Sex unknown: ${fmt(ageSex.unknown[a])}`)}"/>`;
+    });
+    $('ageSex').innerHTML = s + '</svg>';
+    $('ageTbl').innerHTML = `<tr><th>Age group</th><th>Confirmed</th><th>Population</th><th>Rate /100k</th><th>Admitted*</th><th>Deaths*</th></tr>` +
+      groups.map(a => `<tr><td>${a === 'unknown' ? 'Unknown' : a}</td><td>${fmt(ageTot(a))}</td><td>${a === 'unknown' ? '–' : fmt(popAge(a))}</td><td>${a === 'unknown' ? '–' : fmt(ageRate(a))}</td><td>${fmt(agg(ws, w => w.admAge[a]))}</td><td>${fmt(agg(ws, w => w.deathAge[a]))}</td></tr>`).join('');
+    const fT = sum(groups.map(a => ageSex.f[a])), mT = sum(groups.map(a => ageSex.m[a])), uT = sum(groups.map(a => ageSex.unknown[a]));
+    const topAge = [...AG].sort((a, b) => ageRate(b) - ageRate(a));
+    const dAge = [...AG].sort((a, b) => agg(ws, w => w.deathAge[b]) - agg(ws, w => w.deathAge[a]))[0];
+    $('personText').innerHTML = `Children are most affected: the highest rates are in ages ${topAge[0]} (${fmt(ageRate(topAge[0]))} per 100,000) and ${topAge[1]} (${fmt(ageRate(topAge[1]))}). ` +
+      `Median age of confirmed cases is ${q(.5)} (middle half ${q(.25)} to ${q(.75)}). ${fmt(fT)} cases are female, ${fmt(mT)} male and ${fmt(uT)} of unknown sex; there is no population by sex, so no rates by sex. ` +
+      `Most deaths are in ages ${dAge}. <span class="note">* Admissions and deaths among confirmed and suspected cases. Rates exclude ${fmt(ageTot('unknown'))} cases of unknown age, so are slightly low.</span>`;
+    if (topAge[0] !== '0-4' && topAge[0] !== '5-14') $('personText').innerHTML = $('personText').innerHTML.replace('Children are most affected: the', 'The');
+  }
+
+  // ---- 6. severity
+  {
+    const weeks = []; for (let i = 0; i < NDAYS; i += 7) weeks.push({ i, v: per(deaths, i, Math.min(i + 7, NDAYS)), a: per(adm, i, Math.min(i + 7, NDAYS)), partial: i + 7 > NDAYS });
+    const W = 460, Hh = 170, m = { l: 34, r: 8, t: 10, b: 26 }, mx = niceMax(Math.max(...weeks.map(w => w.v), 1)), bw = (W - m.l - m.r) / weeks.length, ih = Hh - m.t - m.b;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}">` + yAxis(W, Hh, m, mx, fmt, mx < 4 ? mx : 4);
+    weeks.forEach((w, k) => {
+      const h = ih * w.v / mx, x = m.l + bw * k;
+      s += `<rect x="${x + 3}" y="${Hh - m.b - h}" width="${bw - 6}" height="${Math.max(h, .5)}" rx="2" fill="var(--s-conf)" ${w.partial ? 'opacity=".45"' : ''}/>` +
+        `<text x="${x + bw / 2}" y="${Hh - m.b - h - 4}" text-anchor="middle" style="fill:var(--text-primary)">${w.v || ''}</text>` +
+        `<text x="${x + bw / 2}" y="${Hh - m.b + 15}" text-anchor="middle">${dlab(DAYS[w.i])}${w.partial ? '*' : ''}</text>` +
+        `<rect x="${x}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(`<b>Week from ${dlab(DAYS[w.i])}</b>${w.partial ? ' (partial)' : ''}<br>Deaths: ${w.v}<br>Admissions (dated): ${w.a}`)}"/>`;
+    });
+    $('deathsChart').innerHTML = s + '</svg><p class="note">Weeks start on Monday. * the last week may be partial. ' + fmt(H.deaths[3]) + ' deaths have no date and are not shown.</p>';
+    const cDied = agg(ws, w => w.confDied), cKnown = agg(ws, w => w.confOutcomeKnown), cAdm = agg(ws, w => w.confAdmitted);
+    $('sevTbl').innerHTML = `<tr><th></th><th>Cumulative</th><th>${T.per}</th><th>${T.prev}</th></tr>
+      <tr><td>Admissions (confirmed + suspected)</td><td>${fmt(admCum)}</td><td>${fmt(H.adm[1])}</td><td>${fmt(H.adm[2])}</td></tr>
+      <tr><td>Deaths (confirmed + suspected)</td><td>${fmt(deathsCum)}</td><td>${fmt(H.deaths[1])}</td><td>${fmt(H.deaths[2])}</td></tr>
+      <tr><td>Share of confirmed admitted</td><td>${pct(100 * cAdm / confCum)}</td><td></td><td></td></tr>
+      <tr><td>Deaths ÷ all confirmed (${fmt(cDied)} ÷ ${fmt(confCum)})</td><td>${pct(100 * cDied / confCum, true)}</td><td colspan="2" class="note">understates: outcomes pending</td></tr>
+      <tr><td>Deaths ÷ confirmed with outcome (${fmt(cDied)} ÷ ${fmt(cKnown)})</td><td>${pct(100 * cDied / cKnown, true)}</td><td colspan="2" class="note">biased by timing</td></tr>`;
+    $('sevText').innerHTML = `${fmt(deathsCum)} deaths have been recorded among confirmed and suspected cases, ${fmt(H.deaths[1])} of them in the latest week (${fmt(H.deaths[2])} the week before). ` +
+      `Neither fatality ratio above is "the" CFR: ${pct(100 - 100 * cKnown / confCum)} of confirmed cases have no outcome yet and death comes a median of 9 days after onset, so in a fast-growing outbreak the simple ratio understates severity. A delay-adjusted estimate belongs to the modelling team.`;
+    const rows = hosp.slice().sort((a, b) => (b.est / b.beds) - (a.est / a.beds)).slice(0, city ? 12 : 30).map(h => {
+      const u = 100 * h.est / h.beds;
+      return { label: h.hospital.replace(' Hospital', '') + (h.type === 'referral' ? ' (ref.)' : ''), v: u, flag: u > 100 ? ' ⚠' : '',
+        tip: `<b>${esc(h.hospital)}</b> (${h.type})<br>Estimated in hospital: ${h.est}<br>Outbreak beds: ${h.beds}<br>Estimated use: ${Math.round(u)}%<br>Of whom "not a case": ${h.estNotCase}` };
+    });
+    if (!city && !hosp.includes(ref)) {
+      const u = 100 * ref.est / ref.beds;
+      rows.push({ label: `${ref.hospital} (referral)`, v: u, flag: u > 100 ? ' ⚠' : '', tip: `<b>${ref.hospital}</b>: referral hospital<br>Estimated in hospital: ${ref.est} of ${ref.beds} beds` });
+    }
+    $('bedsChart').innerHTML = `<p class="note">${city ? `${esc(T.place)}: <b>${fmt(estIn)}</b> estimated in hospital against <b>${fmt(beds)}</b> outbreak beds (${Math.round(100 * estIn / beds)}%). 12 hospitals with the highest estimated use shown.` : `Hospitals in ${scopeName()}: ${fmt(estIn)} estimated against ${fmt(beds)} beds${beds ? ` (${Math.round(100 * estIn / beds)}%)` : ''}.`} ⚠ above 100%.</p>` +
+      hbars(rows, { max: 130, fmtV: v => Math.round(v) + '%', ref: { v: 100, label: '100% of beds' }, labelW: 130,
+        color: r => r.v > 100 ? 'var(--critical)' : r.v >= 85 ? 'var(--serious)' : 'var(--s-conf)' });
+  }
+
+  // ---- 7. surveillance
+  {
+    const tested = sum(cTest) + sum(nTest);
+    const testedP = per(cTest, P0) + per(nTest, P0);
+    $('funnelTbl').innerHTML = `<tr><th>Stage</th><th>Cumulative</th><th>${T.per}</th><th>Share of previous stage</th></tr>
+      <tr><td>Alerts raised</td><td>${fmt(sum(alerts))}</td><td>${fmt(per(alerts, P0))}</td><td></td></tr>
+      <tr><td>Investigated</td><td>${fmt(sum(inv))}</td><td>${fmt(per(inv, P0))}</td><td>${pct(invRate)}</td></tr>
+      <tr><td>Validated</td><td>${fmt(sum(val))}</td><td>${fmt(per(val, P0))}</td><td>${pct(100 * sum(val) / sum(inv))}</td></tr>
+      <tr><td>Tested (line list)</td><td>${fmt(tested)}</td><td>${fmt(testedP)}</td><td class="note">by test date</td></tr>
+      <tr><td>Confirmed</td><td>${fmt(sum(cTest))}</td><td>${fmt(per(cTest, P0))}</td><td>${pct(posCum)} (period ${pct(posP)})</td></tr>
+      <tr><td>Awaiting test</td><td>${fmt(susp)}</td><td colspan="2" class="note">reported ${T.awaitTxt}</td></tr>`;
+    const posD = DAYS.map((_, i) => { const t = cTest[i] + nTest[i]; return t >= 20 ? 100 * cTest[i] / t : null; });
+    $('posChart').innerHTML = lineChart([{ label: 'Positivity', values: posD, color: 'var(--s-conf)', tipFmt: v => pct(v) }], { H: 220, W: 520, xStep: 14, ymax: 100, fmtY: v => Math.round(v) + '%' }) + '<p class="note">Days with fewer than 20 tests are not plotted.</p>';
+    const rows = ALLW.filter(w => S.zone === 'all' || w.zone === S.zone).sort((a, b) => a.inv - b.inv).map(w => ({
+      label: w.ward + (w.pop < SMALL ? ' †' : ''), v: w.inv, ward: w.ward,
+      tip: `<b>${w.ward}</b> (${w.zone})<br>Alerts: ${fmt(w.alerts)}<br>Investigated: ${fmt(w.investigated)} (${pct(w.inv)})<br>Confirmed rate: ${fmt(w.rate)} /100k`,
+    }));
+    $('invChart').innerHTML = hbars(rows, { max: 100, fmtV: v => pct(v), ref: { v: 90, label: '90% (our threshold)' }, rowH: 15, labelW: 90,
+      color: r => r.v < 90 ? 'var(--serious)' : (S.ward !== 'all' && r.ward === S.ward ? 'var(--accent)' : 'var(--s-conf)') });
+    const below = ALLW.filter(w => w.inv < 90 && (S.zone === 'all' || w.zone === S.zone));
+    $('survText').innerHTML = `${pct(invRate)} of alerts in ${scopeName()} were investigated. ${below.length} ward${below.length === 1 ? '' : 's'} ${S.zone === 'all' ? 'overall' : 'in this zone'} fall${below.length === 1 ? 's' : ''} below 90%${below.length ? ' (lowest: ' + below.sort((a, b) => a.inv - b.inv).slice(0, 3).map(w => `${w.ward} ${pct(w.inv)}`).join(', ') + ')' : ''}. ` +
+      `Cases are reported a median of ${D.delays.onsetReport[0]} days after onset and tested a median of ${D.delays.reportTest[0]} day after reporting (middle half ${D.delays.reportTest[1]}–${D.delays.reportTest[2]}). ` +
+      `The ${fmt(susp)} suspected cases are <b>awaiting test</b>, reported ${T.awaitTxt}; this is not a laboratory backlog. With positivity near ${Math.round(posP)}%, roughly ${fmt(susp * posP / 100)} of them can be expected to be confirmed within days.`;
+  }
+
+  // ---- 8. vaccination
+  if (HAS.vaccination) {
+    let c = 0; const cumCov = doses.map((d, i) => { c += d; return i < VAC_IDX ? null : 100 * c / pop; });
+    $('vacChart').innerHTML = lineChart([{ label: 'Coverage (cumulative)', values: cumCov, color: 'var(--s-3)', tipFmt: v => pct(v, true) }], { H: 200, W: 520, fmtY: v => v.toFixed(0) + '%', from: VAC_IDX - 1, xStep: 7 }) +
+      '<h3>Doses per day</h3>' + dailyBars([{ label: 'Doses', values: doses, color: 'var(--s-conf)' }], { H: 160, W: 520, xStep: 14, vac: false });
+    const daily = sum(doses.slice(VAC_IDX)) / (NDAYS - VAC_IDX);
+    const covW = wss.map(w => w.cov), lo = wss.reduce((a, b) => a.cov < b.cov ? a : b), hi = wss.reduce((a, b) => a.cov > b.cov ? a : b);
+    $('vacText').innerHTML = `${fmt(sum(doses))} doses have been given in ${scopeName()} since ${dlab(DAYS[VAC_IDX])} (${fmt(H.doses[1])} in the latest week), an average of ${fmt(daily)} a day. ` +
+      `Coverage is ${pct(cov)} (assuming one dose per person and the whole population eligible)` + (wss.length > 1 ? `, ranging from ${pct(lo.cov)} in ${lo.ward} to ${pct(hi.cov)} in ${hi.ward}. ` : '. ') +
+      (city ? `City-wide supply is fixed at ${fmt(daily)} doses a day; at that rate, covering the remaining population would take about ${fmt((pop - sum(doses)) / daily)} days (illustrative). ` : '') +
+      `<span class="note">Vaccine effectiveness cannot be estimated from these data: vaccination status includes doses given after onset, and coverage is highest where cases are highest.</span>`;
+    const W = 460, Hh = 300, m = { l: 74, r: 14, t: 10, b: 36 };
+    const xm = niceMax(Math.max(...ALLW.map(w => w.cov)) * 1.05), ym = niceMax(Math.max(...ALLW.map(w => w.rate)));
+    const X = v => m.l + (W - m.l - m.r) * v / xm, Y = v => Hh - m.b - (Hh - m.t - m.b) * v / ym;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}">` + yAxis(W, Hh, m, ym);
+    for (let i = 0; i <= 5; i++) s += `<text x="${X(xm * i / 5)}" y="${Hh - m.b + 15}" text-anchor="middle">${(xm * i / 5).toFixed(0)}%</text>`;
+    s += `<text x="${(m.l + W - m.r) / 2}" y="${Hh - 4}" text-anchor="middle">Vaccine coverage</text><text x="12" y="${m.t + 4}" transform="rotate(-90 12 ${m.t + 4})" text-anchor="end">Confirmed per 100k</text>`;
+    s += `<rect x="${X(0)}" y="${Y(ym)}" width="${X(COV_LO) - X(0)}" height="${Y(RATE_HI) - Y(ym)}" fill="var(--critical)" opacity=".07"/>`;
+    s += `<line x1="${X(COV_LO)}" x2="${X(COV_LO)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(RATE_HI)}" y2="${Y(RATE_HI)}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/>`;
+    ALLW.forEach(w => {
+      const inSel = ws.some(x => x.ward === w.ward), flag = hiLow.includes(w);
+      s += `<circle cx="${X(w.cov)}" cy="${Y(w.rate)}" r="${w.pop < SMALL ? 4 : 6}" fill="${flag ? 'var(--critical)' : 'var(--s-conf)'}" stroke="var(--surface-1)" stroke-width="2" opacity="${inSel ? 1 : .2}" style="cursor:pointer" data-ward="${w.ward}" data-tip="${esc(`<b>${w.ward}</b> (${w.zone})${w.pop < SMALL ? ' †' : ''}<br>Rate: ${fmt(w.rate)} /100k (${fmt(w.confCum)} cases)<br>Coverage: ${pct(w.cov)}<br>Population: ${fmt(w.pop)}`)}"/>`;
+      if (flag || (S.ward === w.ward)) s += `<text x="${X(w.cov) + 8}" y="${Y(w.rate) + 4}" style="fill:var(--text-primary)">${w.ward}</text>`;
+    });
+    $('vacScatter').innerHTML = s + '</svg>';
+  }
+
+  // ---- 9. contact tracing
+  $('ctTbl').innerHTML = `<tr><th>Indicator</th><th>Value</th></tr>
+    <tr><td>Contacts listed</td><td>${fmt(contacts)}</td></tr>
+    <tr><td>Contacts per confirmed case</td><td>${(contacts / confCum).toFixed(2)}</td></tr>
+    <tr><td>Under active follow-up*</td><td>${fmt(ctActive)} <span class="note">(register: ${fmt(ctReg)})</span></td></tr>
+    <tr><td>Lost to follow-up</td><td>${fmt(ctLost)} (${pct(100 * ctLost / contacts)})</td></tr>
+    <tr><td>Became notified cases</td><td>${fmt(ctCase)} (${pct(100 * ctCase / contacts)})</td></tr>`;
+  if (HAS.contacts) $('ctText').innerHTML = `Contact listing is not keeping pace with cases: ${(contacts / confCum).toFixed(2)} contacts have been listed per confirmed case. ${pct(100 * ctLost / contacts)} of listed contacts are lost to follow-up. ` +
+    `<span class="note">* "Under active follow-up" = status under follow-up and last contact within 14 days of the cut-off (first contact used where last contact is blank). The register never closes follow-up, so its own count (${fmt(ctReg)}) overstates the active workload. Contacts are attributed to the ward of the case who named them.</span>`;
+
+  // ---- 10. outlook (city-level descriptives)
+  $('outlook').innerHTML = `Reported confirmed cases in ${T.place} doubled about every <b>${D.doubling} days</b> (log-linear fit to daily confirmed cases by onset, ${dlab(new Date(D.doublingWindow[0] + 'T00:00:00Z'))} to ${dlab(new Date(D.doublingWindow[1] + 'T00:00:00Z'))}, ending more than 10 days before the cut-off). This is descriptive and not a reproduction number. ` +
+    (D.sero && D.sero.n ? `The serosurvey shows under-detection: ${D.sero.pos} of ${D.sero.n} contacts tested (${pct(100 * D.sero.pos / D.sero.n)}) had antibodies, and ${D.sero.posNeverNotified} of those ${D.sero.pos} (${Math.round(100 * D.sero.posNeverNotified / D.sero.pos)}%) were never notified as cases. Confirmed cases are therefore below the number of infections (people surveyed only; not a population estimate). ` : '') +
+    `No model estimates (reproduction number, projections, vaccine impact) were supplied for this report.` + (city ? '' : ' <span class="note">This section covers all areas regardless of the filter.</span>');
+
+  // ---- 11. gaps & actions (data-driven)
+  const g = [];
+  {
+    const belowS = ALLW.filter(w => w.inv < 90 && ws.some(x => x.ward === w.ward)).sort((a, b) => a.inv - b.inv);
+    if (HAS.alerts && belowS.length) g.push(`<b>Uninvestigated alerts.</b> ${belowS.length} ward${belowS.length > 1 ? 's' : ''} investigated fewer than 90% of alerts (${belowS.slice(0, 5).map(w => `${w.ward} ${pct(w.inv)}`).join(', ')}${belowS.length > 5 ? ', …' : ''}). Consider reinforcing investigation capacity there; their case counts are likely understated.`);
+    const hl = hiLow.filter(w => ws.some(x => x.ward === w.ward));
+    if (HAS.vaccination && hl.length) g.push(`<b>High incidence, low vaccine coverage.</b> ${hl.map(w => `${w.ward} (${fmt(w.rate)} per 100k, ${pct(w.cov)} coverage)`).join('; ')}. Consider prioritising these wards in the dose allocation.`);
+    const over = hosp.filter(h => h.est > h.beds);
+    if (beds && (over.length || estIn / beds > .85)) g.push(`<b>Hospital pressure.</b> Estimated bed use is ${Math.round(100 * estIn / beds)}% ${city ? 'overall' : 'in this area'}${over.length ? `, and above 100% at ${over.map(h => `${h.hospital.replace(' Hospital', '')} (${h.est} vs ${h.beds} beds)`).join(', ')}` : ''}. Consider verifying against hospital bed returns and planning surge or transfer capacity.`);
+    else if (!city && ref && ref.est > ref.beds) g.push(`<b>Referral hospital pressure.</b> ${ref.hospital} referral hospital is estimated at ${Math.round(100 * ref.est / ref.beds)}% of outbreak beds. Consider verifying against bed returns.`);
+    if (HAS.contacts) g.push(`<b>Contact tracing coverage.</b> Only ${(contacts / confCum).toFixed(2)} contacts listed per confirmed case and ${pct(100 * ctLost / contacts)} lost to follow-up. Consider scaling contact listing in line with case growth.`);
+    if (D.sero && D.sero.pos) g.push(`<b>Under-detection.</b> ${Math.round(100 * D.sero.posNeverNotified / D.sero.pos)}% of antibody-positive contacts were never notified. Consider widening testing of symptomatic contacts and communicating that confirmed counts understate infections.`);
+    if (susp && isFinite(posP)) g.push(`<b>Incoming confirmations.</b> ${fmt(susp)} people await testing; at current positivity about ${fmt(susp * posP / 100)} will be confirmed in the coming days. Consider ensuring laboratory and follow-up capacity for this volume.`);
+    $('gaps').innerHTML = g.map(x => `<li>${x}</li>`).join('');
+  }
+
+  // ---- 1. summary
+  {
+    const ST = { critical: ['var(--critical)', '▲▲'], serious: ['var(--serious)', '▲'], warning: ['var(--warning)', '◆'], good: ['var(--good)', '✔'] };
+    const RANK = { good: 0, warning: 1, serious: 2, critical: 3 };
+    const bedR = beds ? estIn / beds : 0, overH = hosp.filter(h => h.est > h.beds);
+    const belowN = ALLW.filter(w => w.inv < 90 && ws.some(x => x.ward === w.ward)).length;
+    const cpc = contacts / confCum, daily = sum(doses.slice(VAC_IDX)) / (NDAYS - VAC_IDX);
+    const undet = D.sero && D.sero.pos ? Math.round(100 * D.sero.posNeverNotified / D.sero.pos) : null;
+    const sign = v => v === null ? '–' : (v > 0 ? '+' : '') + Math.round(v) + '%';
+    const cards = [
+      { lab: 'Transmission', st: cChg === null ? 'warning' : cChg > 10 ? 'critical' : cChg < -10 ? 'good' : 'warning',
+        txt: cChg === null ? 'Too few to compare' : cChg > 10 ? 'Growing' : cChg < -10 ? 'Declining' : 'Stable',
+        big: sign(cChg), unit: 'reported cases, week on week', det: `Validated alerts ${sign(vChg)} · overall doubling time ~${D.doubling} days` },
+      { lab: 'Hospital capacity', st: bedR >= 1 ? 'critical' : bedR >= .85 ? 'serious' : 'good',
+        txt: bedR >= 1 ? 'Over capacity' : bedR >= .85 ? 'Under pressure' : 'Within capacity',
+        big: beds ? Math.round(100 * bedR) + '%' : '–', unit: 'of outbreak beds (estimate)', det: `${fmt(estIn)} of ${fmt(beds)} beds · ${overH.length} hospital${overH.length === 1 ? '' : 's'} above 100%` },
+      { lab: 'Surveillance', st: invRate < 90 ? 'serious' : belowN ? 'warning' : 'good',
+        txt: invRate < 90 ? 'Falling behind' : belowN ? `Gaps in ${belowN} ward${belowN === 1 ? '' : 's'}` : 'Keeping up',
+        big: pct(invRate), unit: 'of alerts investigated', det: `Positivity ${pct(posP)} this week · ${fmt(susp)} awaiting test` },
+      { lab: 'Vaccination', st: cov < 25 ? 'serious' : cov < 60 ? 'warning' : 'good',
+        txt: cov < 25 ? 'Low coverage' : cov < 60 ? 'Partial coverage' : 'High coverage',
+        big: pct(cov), unit: 'of population (1 dose)', det: `${fmt(H.doses[1])} doses this week` + (city ? ` · ~${fmt((pop - sum(doses)) / daily)} days to full coverage at current supply` : '') },
+      { lab: 'Contact tracing', st: cpc < 1 ? 'serious' : cpc < 2 ? 'warning' : 'good',
+        txt: cpc < 1 ? 'Not keeping pace' : cpc < 2 ? 'Partial' : 'Keeping pace',
+        big: cpc.toFixed(2), unit: 'contacts listed per case', det: `${pct(100 * ctLost / contacts)} lost to follow-up · ${fmt(ctActive)} under active follow-up` },
+      undet === null ? null : { lab: 'Under-detection (all areas)', st: undet >= 50 ? 'serious' : undet >= 25 ? 'warning' : 'good',
+        txt: undet >= 50 ? 'Substantial' : undet >= 25 ? 'Moderate' : 'Limited',
+        big: undet + '%', unit: 'of infected contacts never notified', det: `Serosurvey: ${D.sero.posNeverNotified} of ${D.sero.pos} antibody-positive contacts` },
+    ];
+    $('statusCards').innerHTML = cards.filter(c => c && (c.lab !== 'Contact tracing' || HAS.contacts) && (c.lab !== 'Hospital capacity' || HAS.facilities) && (c.lab !== 'Surveillance' || HAS.alerts) && (!/^Vacc/.test(c.lab) || HAS.vaccination)).map(c => `<div class="scard" style="--st:${ST[c.st][0]}"><div class="lab">${c.lab}</div><div class="stat"><i>${ST[c.st][1]}</i>${c.txt}</div><div><span class="big">${c.big}</span> <span class="unit">${c.unit}</span></div><div class="det">${c.det}</div></div>`).join('');
+    const worst = cards.slice(0, 5).reduce((a, c) => RANK[c.st] > RANK[a] ? c.st : a, 'good');
+    $('verdict').style.setProperty('--st', ST[worst][0]);
+
+    // verdict sentence
+    const growing = cChg !== null && cChg > 10;
+    let v = `<b>${growing ? `The outbreak in ${scopeName()} is growing${cChg > 50 ? ' fast' : ''}` : cChg !== null && cChg < -10 ? `Reported cases in ${scopeName()} are falling` : `Reported cases in ${scopeName()} are broadly stable`}:</b> ` +
+      `${fmt(H.conf[1])} confirmed cases were reported in the week to ${T.cutMon}, against ${fmt(H.conf[2])} the week before${cChg !== null ? ` (${sign(cChg)})` : ''}, and validated alerts ${vChg === null ? 'are too few to compare' : (vChg >= 0 ? 'rose ' : 'fell ') + Math.abs(Math.round(vChg)) + '%'}. `;
+    if (HAS.facilities) v += bedR >= .85 ? `Hospitals are ${bedR >= 1 ? 'over capacity' : 'under strain'}, with an estimated ${Math.round(100 * bedR)}% of outbreak beds in use${overH.length ? ` and ${overH.length} hospital${overH.length > 1 ? 's' : ''} above 100%` : ''}. ` : `Estimated hospital bed use is ${Math.round(100 * bedR)}%. `;
+    { const parts = [HAS.vaccination ? `vaccine coverage is ${pct(cov)}` : null, HAS.contacts ? `${cpc.toFixed(2)} contacts are listed per confirmed case` : null].filter(Boolean);
+      if (parts.length) v += ((HAS.vaccination && cov < 25) || (HAS.contacts && cpc < 1)) ? `The response is not keeping pace: ${parts.join(' and ')}. ` : `${parts.join(' and ').replace(/^./, c => c.toUpperCase())}. `; }
+    v += `${fmt(deathsCum)} deaths have been recorded, ${fmt(H.deaths[1])} of them this week.`;
+    $('verdict').innerHTML = v;
+    $('sumScope').textContent = `· ${scopeName()} · data to end of 28 April 2026`;
+
+    // 4-week trend
+    $('sumTrend').innerHTML = lineChart([
+      { label: 'Validated alerts', values: val, color: 'var(--s-line)' },
+      { label: 'Confirmed (reported)', values: cRep, color: 'var(--s-conf)' },
+    ], { H: 230, W: 520, from: NDAYS - 28, xStep: 7 });
+
+    // key findings
+    const h = [];
+    if (zoneView) h.push(`<b>Where:</b> ${topR.name} health zone has the highest rate, ${fmt(topR.rate)} confirmed cases per 100,000; ${topCount.name === topR.name ? 'it also has' : topCount.name + ' has'} the most cases (${fmt(topCount.cum)}).`);
+    else if (S.ward === 'all') h.push(`<b>Where:</b> ${topCount.name} has the most confirmed cases in the zone (${fmt(topCount.cum)}); ${topR.name} has the highest rate among larger wards (${fmt(topR.rate)} per 100,000).`);
+    else h.push(`<b>Where:</b> ${S.ward} has ${fmt(confCum)} confirmed cases, ${fmt(1e5 * confCum / pop)} per 100,000${pop < SMALL ? ' (small population: interpret with care)' : ''}.`);
+    const topAge = [...AG].sort((a, b) => ageRate(b) - ageRate(a))[0];
+    h.push(`<b>Who:</b> ages ${topAge} have the highest rate, ${fmt(ageRate(topAge))} per 100,000; median age of cases is ${q(.5)}.`);
+    h.push(`<b>Severity:</b> ${fmt(H.adm[1])} hospital admissions and ${fmt(H.deaths[1])} deaths this week (${fmt(H.adm[2])} and ${fmt(H.deaths[2])} the week before).`);
+    h.push(`<b>Coming days:</b> ${fmt(susp)} people await testing; at ${pct(posP)} positivity about ${fmt(susp * posP / 100)} are likely to be confirmed.`);
+    h.push(`<b>Caveat:</b> onset-date counts for the last ${INC} days are incomplete because of reporting delays; confirmed cases understate infections.`);
+    $('highlights').innerHTML = h.map(x => `<li>${x}</li>`).join('');
+    $('sumActions').innerHTML = g.slice(0, 3).map(x => `<li>${x}</li>`).join('');
+  }
+
+  // ---- shared values for the added sections
+  const sign = v => v === null ? '–' : (v > 0 ? '+' : '') + Math.round(v) + '%';
+  const cDiedS = agg(ws, w => w.confDied), cKnownS = agg(ws, w => w.confOutcomeKnown), cAdmS = agg(ws, w => w.confAdmitted);
+  const cityVal = series('validated', D.wards), cityVChg = chg(per(cityVal, P0), per(cityVal, Q0, P0));
+  const dailyDoses = sum(doses.slice(VAC_IDX)) / (NDAYS - VAC_IDX);
+  const daysFull = dailyDoses > 0 ? Math.max(0, (pop - sum(doses)) / dailyDoses) : Infinity;
+  const undetPct = D.sero && D.sero.pos ? Math.round(100 * D.sero.posNeverNotified / D.sero.pos) : null;
+  const belowWards = ALLW.filter(w => w.inv < 90 && ws.some(x => x.ward === w.ward));
+  const nextWk = T.nextWk;
+
+  // ---- response: actions taken to date
+  {
+    const A = D.actions, firstIdx = a => a.findIndex(v => v > 0);
+    const fOn = firstIdx(cOn), fVac = firstIdx(doses), fAdm = firstIdx(adm);
+    const reached = wss.filter(w => w.doses > 0).length;
+    const d0 = i => dlab(DAYS[i]);
+    const ev = [
+      ...(HAS.alerts ? [{ i: 0, t: 'Alert surveillance running', d: 'Alerts recorded, investigated and validated by ward from the start of the data.', c: 'var(--text-secondary)' }] : []),
+      { i: fOn, t: city ? `First confirmed case: onset in ${A.firstOnsetWard} ward` : `First confirmed case in ${scopeName()} (onset)`, d: 'Earliest onset date among confirmed cases' + (city ? '.' : ' in the selection.'), c: 'var(--critical)' },
+      { i: fAdm, t: 'First hospital admission', d: `${city ? `Patients admitted to ${A.hospitalsUsed} hospitals; ` : ''}${A.outbreakBeds ? fmt(A.outbreakBeds) + ' outbreak beds designated' : ''}${ref ? `, ${ref.hospital} as referral hospital` : ''}.`, c: 'var(--s-line)' },
+      { i: A.contactsFirst ? dayIdx(A.contactsFirst) : -1, t: 'Contact tracing in place', d: `Earliest listed contact; ${fmt(contacts)} contacts listed${city ? '' : ' in the selection'}.`, c: 'var(--s-4)' },
+      { i: fVac, t: 'Reactive vaccination begins' + (city ? '' : ' in the selection'), d: `${A.dailySupply ? `about ${fmt(A.dailySupply)} doses a day overall.` : ''} ${reached} of ${wss.length} ward${wss.length === 1 ? '' : 's'} reached.`, c: 'var(--s-3)' },
+      ...(D.sero ? [{ i: dayIdx(D.sero.first), t: 'Serosurvey (all areas)', d: `${D.sero.n} people sampled from ${dlab(isoD(D.sero.first))} to ${dlab(isoD(D.sero.last))}.`, c: 'var(--s-conf)' }] : []),
+      ...(A.log || []).filter(x => x.date && dayIdx(x.date) >= 0 && dayIdx(x.date) < NDAYS).map(x => ({ i: dayIdx(x.date), t: esc(x.action), d: `${esc(x.pillar)} · source: ${esc(x.source)} (log)`, c: 'var(--s-4)' })),
+      { i: NDAYS - 1, t: 'Data cut-off', d: `Data to the end of ${T.cut}.`, c: 'var(--text-secondary)' },
+    ].filter(e => e.i >= 0).sort((a, b) => a.i - b.i);
+    $('actTimeline').innerHTML = ev.map(e => `<li style="--c:${e.c}"><div class="dt">${d0(e.i)} ${DAYS[e.i].getUTCFullYear()}</div><b>${e.t}</b><div class="note" style="margin:0">${e.d}</div></li>`).join('');
+    const tested = sum(cTest) + sum(nTest), testedP = per(cTest, P0) + per(nTest, P0);
+    const rows = [
+      ['Surveillance', 'Alert investigation and validation', `${fmt(sum(inv))} of ${fmt(sum(alerts))} alerts investigated (${pct(invRate)}); ${fmt(sum(val))} validated`, `${fmt(per(inv, P0))} investigated`],
+      ['Laboratory', 'Testing of validated alerts', `${fmt(tested)} tested; median ${D.delays.reportTest[0]} day from reporting to test`, `${fmt(testedP)} tested`],
+      ['Clinical care', 'Hospital admission to designated outbreak beds', `${fmt(admCum)} admitted; an estimated ${fmt(estIn)} in hospital against ${fmt(beds)} beds`, `${fmt(H.adm[1])} admitted`],
+      ['Vaccination', 'Reactive, ward-targeted vaccination', `${fmt(sum(doses))} doses; ${reached} of ${wss.length} wards reached; ${pct(cov)} coverage`, `${fmt(H.doses[1])} doses`],
+      ['Contact tracing', 'Contact listing and follow-up', `${fmt(contacts)} listed; ${fmt(ctActive)} under active follow-up; ${fmt(ctCase)} became cases`, '–'],
+      D.sero ? ['Studies', 'Serosurvey (all areas)', `${D.sero.n} people sampled; ${D.sero.pos} antibody-positive`, '–'] : null,
+      ...(D.actions.log || []).map(x => [esc(x.pillar), esc(x.action) + ' <span class="note">(log)</span>', `${x.date || ''} · ${esc(x.source)}`, '–']),
+    ].filter(r => r && (r[0] !== 'Surveillance' || HAS.alerts) && (r[0] !== 'Vaccination' || HAS.vaccination) && (r[0] !== 'Contact tracing' || HAS.contacts) && (r[0] !== 'Laboratory' || HAS.test_dates));
+    $('actTbl').innerHTML = `<tr><th class="l">Area</th><th class="l">Action</th><th class="l">To date</th><th>${T.per}</th></tr>` +
+      rows.map(r => `<tr><td class="l"><b>${r[0]}</b></td><td class="l">${r[1]}</td><td class="l">${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+  }
+
+  // ---- illustrative scenarios
+  {
+    const base = H.conf[1];
+    const obs = []; for (let k = 5; k >= 0; k--) { const hi = NDAYS - 7 * k, lo = hi - 7; obs.push({ lab: dlab(DAYS[lo]), v: per(cRep, lo, hi) }); }
+    const mFast = Math.pow(2, 7 / D.doubling);
+    const vRef = vChg !== null ? vChg : cityVChg;
+    const sc = [
+      { k: 'A', name: 'Continued fast growth', how: `doubling every ${D.doubling} days, as in the fit window (×${mFast.toFixed(2)} a week)`, m: mFast, color: 'var(--s-line)' },
+      { k: 'B', name: 'Growth in line with validated alerts', how: `${sign(vRef)} a week, the latest week-on-week change${vChg === null ? ' (all areas)' : ''}`, m: 1 + vRef / 100, color: 'var(--s-3)' },
+      { k: 'C', name: 'Plateau', how: 'weekly cases stay at the latest week\'s level', m: 1, color: 'var(--text-secondary)' },
+      { k: 'D', name: 'Custom', how: `${S.custom > 0 ? '+' : ''}${S.custom}% a week (slider)`, m: 1 + S.custom / 100, color: 'var(--s-4)' },
+    ];
+    sc.forEach(x => { x.w1 = base * x.m; x.w2 = base * x.m * x.m; x.tot = x.w1 + x.w2; });
+    $('scenVal').textContent = `${S.custom > 0 ? '+' : ''}${S.custom}% a week`;
+    $('scenLegend').innerHTML = `<span style="--c:var(--s-conf)">Observed (by reporting date)</span>` + sc.map(x => `<span style="--c:${x.color}">${x.k}: ${x.name}</span>`).join('');
+    const W = 520, Hh = 270, m = { l: 50, r: 34, t: 12, b: 34 }, n = obs.length + 2;
+    const ymax = niceMax(Math.max(...obs.map(o => o.v), ...sc.map(x => x.w2)));
+    const bw = (W - m.l - m.r) / n, ih = Hh - m.t - m.b, X = i => m.l + bw * (i + .5), Y = v => Hh - m.b - ih * v / ymax;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}">`;
+    s += `<rect x="${m.l + bw * obs.length}" y="${m.t}" width="${bw * 2}" height="${ih}" fill="var(--incomplete)"/><text x="${m.l + bw * (obs.length + 1)}" y="${m.t + 12}" text-anchor="middle">Illustrative</text>`;
+    s += yAxis(W, Hh, m, ymax);
+    obs.forEach((o, i) => {
+      const h = ih * o.v / ymax;
+      s += `<rect x="${m.l + bw * i + 4}" y="${Y(o.v)}" width="${bw - 8}" height="${Math.max(h, .5)}" rx="2" fill="var(--s-conf)"/>` +
+        `<text x="${X(i)}" y="${Hh - m.b + 14}" text-anchor="middle">${o.lab}</text>` +
+        `<rect x="${m.l + bw * i}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(`<b>Week from ${o.lab}</b><br>Confirmed reported: ${fmt(o.v)}`)}"/>`;
+    });
+    nextWk.forEach((d, j) => { s += `<text x="${X(obs.length + j)}" y="${Hh - m.b + 14}" text-anchor="middle">${d[0]}</text>`; });
+    s += `<text x="${(m.l + W - m.r) / 2}" y="${Hh - 4}" text-anchor="middle">Week starting</text>`;
+    const x0 = X(obs.length - 1), y0 = Y(base);
+    sc.forEach(x => {
+      s += `<path d="M${x0},${y0}L${X(obs.length)},${Y(x.w1)}L${X(obs.length + 1)},${Y(x.w2)}" fill="none" stroke="${x.color}" stroke-width="2" stroke-dasharray="${x.k === 'D' ? '2 3' : '6 4'}"/>`;
+      [[obs.length, x.w1], [obs.length + 1, x.w2]].forEach(([i, v], j) => {
+        s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="${x.color}" stroke="var(--surface-1)" stroke-width="2" data-tip="${esc(`<b>${x.k}: ${x.name}</b><br>Week ${nextWk[j][0]}–${nextWk[j][1]}: ${fmt(v)} cases`)}"/>`;
+      });
+      s += `<text x="${X(obs.length + 1) + 9}" y="${Y(x.w2) + 4}" style="fill:var(--text-primary);font-weight:600">${x.k}</text>`;
+    });
+    $('scenChart').innerHTML = s + '</svg>';
+    const admShare = confCum ? cAdmS / confCum : 0, fLo = confCum ? cDiedS / confCum : 0, fHi = cKnownS ? cDiedS / cKnownS : 0;
+    $('scenTbl').innerHTML = `<tr><th class="l">Scenario</th><th>${nextWk[0][0]}–${nextWk[0][1]}</th><th>${nextWk[1][0]}–${nextWk[1][1]}</th><th>Admissions, 2 wk*</th><th>Deaths, 2 wk*</th></tr>` +
+      sc.map(x => `<tr><td class="l"><b style="color:${x.color}">${x.k}</b> ${x.name}<div class="note" style="margin:0">${x.how}</div></td><td>${fmt(x.w1)}</td><td>${fmt(x.w2)}</td><td>${fmt(x.tot * admShare)}</td><td>${fmt(x.tot * fLo)}–${fmt(x.tot * fHi)}</td></tr>`).join('') +
+      `<tr><td class="l note">Latest week, observed</td><td colspan="2" class="note" style="text-align:center">${fmt(base)} confirmed reported</td><td class="note">${fmt(H.adm[1])}/wk</td><td class="note">${fmt(H.deaths[1])}/wk</td></tr>`;
+    const A_ = sc[0], C_ = sc[2];
+    $('scenText').innerHTML = `If reported cases kept growing as in the fit window (A), ${scopeName()} would see about <b>${fmt(A_.w2)}</b> confirmed cases in the week to ${nextWk[1][1]}, ${(A_.w2 / base).toFixed(1)} times the latest week. ` +
+      `Even a plateau (C) means about ${fmt(C_.w1)} cases and ${fmt(C_.w1 * admShare)} admissions a week, while an estimated ${fmt(estIn)} patients already occupy ${beds ? Math.round(100 * estIn / beds) + '% of' : 'the'} outbreak beds. ` +
+      `<span class="note">* Admissions use the share of confirmed cases admitted so far (${pct(100 * admShare)}). Deaths are a range from deaths ÷ all confirmed (${pct(100 * fLo, true)}) to deaths ÷ confirmed with an outcome (${pct(100 * fHi, true)}); both are rough (see Severity).</span>`;
+  }
+
+  // ---- impact and likelihood
+  {
+    const bedR = beds ? estIn / beds : 0, overN = hosp.filter(h => h.est > h.beds).length, cpc = contacts / confCum;
+    const pendingPct = confCum ? 100 * (confCum - cKnownS) / confCum : 0, lostPct = 100 * ctLost / contacts;
+    const R = [
+      { id: 'R1', name: 'Sustained rapid growth of cases', L: cChg === null ? 3 : cChg > 50 && (vChg ?? 0) > 20 ? 5 : cChg > 10 ? 4 : cChg > -10 ? 3 : 2, Lw: `Reported cases ${sign(cChg)}, validated alerts ${sign(vChg)} week on week; doubling ~${D.doubling} days`, I: 4, Iw: 'Pressure rises on every service at once' },
+      { id: 'R2', name: 'Hospital demand exceeds outbreak beds', L: bedR >= 1 ? 5 : bedR >= .85 ? 4 : bedR >= .6 ? 3 : 2, Lw: `Estimated ${Math.round(100 * bedR)}% of outbreak beds in use; ${overN} hospital${overN === 1 ? '' : 's'} above 100%`, I: 5, Iw: 'Patients with pneumonia or respiratory failure may not get care' },
+      { id: 'R3', name: 'Deaths rise as pending outcomes resolve', L: pendingPct > 30 && H.deaths[1] > H.deaths[2] ? 5 : pendingPct > 30 ? 4 : 3, Lw: `${pct(pendingPct)} of confirmed cases have no outcome yet; deaths ${fmt(H.deaths[2])} → ${fmt(H.deaths[1])} week on week`, I: 5, Iw: 'Loss of life; loss of public confidence' },
+      { id: 'R4', name: 'Undetected community transmission', L: undetPct >= 50 ? 4 : undetPct >= 25 ? 3 : 2, Lw: `${undetPct}% of antibody-positive contacts never notified (serosurvey)`, I: 3, Iw: 'Counts understate spread; measures may be mis-targeted' },
+      { id: 'R5', name: 'Vaccination too slow to affect this wave', L: daysFull > 90 ? 4 : daysFull > 30 ? 3 : 2, Lw: `Coverage ${pct(cov)}; ~${fmt(daysFull)} days to full coverage at current supply`, I: 4, Iw: 'Effect on transmission not yet known; little protection during the peak' },
+      { id: 'R6', name: 'Contact tracing overwhelmed', L: cpc < 1 ? 5 : cpc < 2 ? 3 : 2, Lw: `${cpc.toFixed(2)} contacts per case; ${pct(lostPct)} lost to follow-up`, I: 3, Iw: 'Transmission chains missed' },
+      { id: 'R7', name: 'Surveillance gaps hide local hotspots', L: belowWards.length >= 5 ? 4 : belowWards.length > 0 ? 3 : 1, Lw: `${belowWards.length} ward${belowWards.length === 1 ? '' : 's'} investigate fewer than 90% of alerts`, I: 3, Iw: 'Under-counted wards miss vaccine and resources' },
+      { id: 'R8', name: 'Laboratory capacity overwhelmed', L: D.delays.reportTest[0] <= 1 ? 2 : 3, Lw: `Median ${D.delays.reportTest[0]} day from reporting to test; untested are mostly reports from ${T.awaitTxt}`, I: 3, Iw: 'Delayed confirmation and case management' },
+    ];
+    const SCL = D.scales, LC = { Low: 'var(--good)', Moderate: 'var(--warning)', High: 'var(--serious)', 'Very high': 'var(--critical)' }, LV = ['Low', 'Moderate', 'High', 'Very high'];
+    const band = (L, I) => { const v = SCL.matrix[SCL.likelihood[L - 1]][I - 1]; return [v, LC[v]]; };
+    for (let k = R.length - 1; k >= 0; k--) { const id = R[k].id; if ((id === 'R4' && undetPct === null) || (id === 'R5' && !HAS.vaccination) || (id === 'R6' && !HAS.contacts) || (id === 'R7' && !HAS.alerts) || (id === 'R2' && !beds)) R.splice(k, 1); }
+    R.forEach(r => { r.band = band(r.L, r.I); r.sc = 100 * LV.indexOf(r.band[0]) + r.L * r.I; });
+    const LL = SCL.likelihood, IL = SCL.consequences;
+    const W = 420, Hh = 380, m = { l: 92, r: 6, t: 6, b: 58 }, cw = (W - m.l - m.r) / 5, ch = (Hh - m.t - m.b) / 5;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}">`;
+    for (let L = 1; L <= 5; L++) for (let I = 1; I <= 5; I++) {
+      const x = m.l + (L - 1) * cw, y = m.t + (5 - I) * ch;
+      s += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${band(L, I)[1]}" opacity=".42"/>`;
+      const here = R.filter(r => r.L === L && r.I === I);
+      here.forEach((r, k) => {
+        const cx = x + cw / 2 + (k - (here.length - 1) / 2) * 26, cy = y + ch / 2;
+        s += `<g data-tip="${esc(`<b>${r.id}: ${r.name}</b><br>Likelihood: ${LL[r.L - 1]}<br>Consequences: ${IL[r.I - 1]}<br>Risk: ${r.band[0]}`)}"><circle cx="${cx}" cy="${cy}" r="12" fill="var(--surface-1)" stroke="var(--text-primary)" stroke-width="1.5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" style="fill:var(--text-primary);font-weight:650;font-size:10px">${r.id}</text></g>`;
+      });
+    }
+    LL.forEach((l, i) => s += `<text x="${m.l + (i + .5) * cw}" y="${Hh - m.b + 14}" text-anchor="middle" style="font-size:10px">${l}</text>`);
+    IL.forEach((l, i) => s += `<text x="${m.l - 6}" y="${m.t + (4 - i + .5) * ch + 4}" text-anchor="end" style="font-size:10px">${l}</text>`);
+    s += `<text x="${m.l + (W - m.l - m.r) / 2}" y="${Hh - m.b + 34}" text-anchor="middle" class="ttl">Likelihood →</text><text x="14" y="${m.t + (Hh - m.t - m.b) / 2}" transform="rotate(-90 14 ${m.t + (Hh - m.t - m.b) / 2})" text-anchor="middle" class="ttl">Impact →</text>`;
+    $('riskMatrix').innerHTML = s + '</svg>';
+    $('riskLegend').innerHTML = [['Low', 'var(--good)'], ['Moderate', 'var(--warning)'], ['High', 'var(--serious)'], ['Very high', 'var(--critical)']].map(([l, c]) => `<span style="--c:${c}">${l}</span>`).join('');
+    $('riskTbl').innerHTML = `<tr><th class="l">Risk</th><th class="l">Likelihood and evidence</th><th class="l">Consequences</th><th>Risk</th></tr>` +
+      [...R].sort((a, b) => b.sc - a.sc || a.id.localeCompare(b.id)).map(r => `<tr><td class="l"><b>${r.id}</b> ${r.name}</td><td class="l"><b>${LL[r.L - 1]}</b><div class="note" style="margin:0">${r.Lw}</div></td><td class="l"><b>${IL[r.I - 1]}</b><div class="note" style="margin:0">${r.Iw}</div></td><td><span class="rating" style="--rc:${r.band[1]}">${r.band[0]}</span></td></tr>`).join('');
+  }
+
+  // ---- information gaps and data quality
+  {
+
+    // staged checks: raw -> processed -> cleaned
+    {
+      const ST = D.dqStages, NS = ST.names.length, V = ST.values, last = V[NS - 1] || {}, first = V[0] || {};
+      const LBL = { rows: 'Rows / records', exact_duplicate_rows: 'Exact duplicate rows', id_format_noise: 'IDs with format noise',
+        age_not_clean_number: 'Age not a clean number (e.g. "8 yrs")', area2_not_recognised: 'Area names not recognised (spelling, case)',
+        date_columns_as_text: 'Date columns stored as text', dates_unparseable: 'Dates that cannot be read',
+        report_date_heaps: 'Reporting dates heaped on one day (batch entry)', outcome_blank_but_dated: 'Outcome blank but outcome date present',
+        outcome_without_date: 'Outcome recorded without a date', hospital_without_admission_date: 'Admitted without an admission date',
+        deaths_not_ruled_out: 'Deaths among cases not ruled out' };
+      const label = k => LBL[k] || (k.startsWith('class_') ? 'Classification: ' + k.slice(6).replace(/_/g, ' ') : k.startsWith('missing_') ? 'Missing (%): ' + k.slice(8).replace(/_/g, ' ') : k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()));
+      const keys = Object.keys(first).filter(k => V.some(v => v[k]));
+      const refFor = { rows: 'records', class_confirmed: 'confirmed', deaths_not_ruled_out: 'deaths' };
+      const cell = v => v === undefined ? '–' : typeof v === 'number' ? (v === 0 ? '<span style="color:var(--good-text)">0</span>' : (Number.isInteger(v) ? fmt(v) : v)) : v;
+      const status = k => {
+        if (refFor[k]) return D.brief && D.brief[refFor[k]] != null ? `<span class="note">Reference: ${fmt(D.brief[refFor[k]])}</span>` : '';
+        if (k.startsWith('class_') || k.startsWith('missing_')) return k.startsWith('missing_') ? '<span class="sev-md">◆ Remains</span><div class="note" style="margin:0">Blanks cannot be repaired; shown as "unknown"</div>' : '';
+        const c = last[k], fixedAt = V.findIndex(v => !v[k]);
+        if (!c) return `<span style="color:var(--good-text)">✔ Fixed at stage "${ST.names[fixedAt] || ST.names[NS - 1]}"</span>`;
+        return `<span class="sev-md">◆ ${typeof c === 'number' ? fmt(c) : ''} remain${c === 1 ? 's' : ''}</span>`;
+      };
+      $('dqStageTbl').innerHTML = `<tr><th class="l">Check</th>${ST.names.map(n => `<th>${n}</th>`).join('')}<th class="l">Status</th></tr>` +
+        keys.map(k => `<tr><td class="l">${label(k)}</td>${V.map((v, i) => `<td>${i === NS - 1 ? '<b>' : ''}${cell(v[k])}${i === NS - 1 ? '</b>' : ''}</td>`).join('')}<td class="l">${status(k)}</td></tr>`).join('');
+      const ch = (ST.changes || []).filter(c => c.changed > 0);
+      $('dqStageText').innerHTML = (ch.length ? `Standardisation changed ${ch.map(c => `${c.column} in <b>${fmt(c.changed)}</b> records (${c.how})`).join('; ')}. ` : '') +
+        (ST.dedup && ST.dedup.removed != null ? `De-duplication removed <b>${fmt(ST.dedup.removed)}</b> duplicate rows, leaving ${fmt(ST.dedup.records_out)} records` +
+          (D.brief && D.brief.records ? ` (reference total: ${fmt(D.brief.records)})` : '') + '. ' : '') +
+        (ST.flags || []).map(esc).join(' ');
+    }
+    const gaps = D.gaps.length ? D.gaps : [
+      ['Hospital bed census and discharge dates', 'Bed use is only estimated from the line list; true occupancy is unknown.', 'Daily bed returns from the 30 hospitals'],
+      ['Intensive care, oxygen and ventilation use', 'Critical-care demand and severity trends cannot be assessed.', 'Hospital reporting'],
+      ['Laboratory capacity and test volumes by ward', 'Cannot tell whether testing limits case detection in some wards.', 'Laboratory information system'],
+      ['Record of non-vaccine measures and communication', 'Actions to date are incomplete; trends cannot be related to measures.', 'Incident management team log'],
+      ['Vaccine supply pipeline and allocation plan', 'Coverage can only be projected at the current fixed supply.', 'Immunization programme'],
+      ['Model estimates (reproduction number, projections, vaccine impact)', 'Scenarios in this report are illustrative only.', 'Modelling team (Domain 3)'],
+      ['Population-wide seroprevalence', 'The serosurvey covers contacts only, so total infections are unknown.', 'Community serosurvey'],
+      ['Population by sex; ward of residence of contacts', 'No rates by sex; contacts are attributed to the naming case\'s ward.', 'Census; contact-tracing forms'],
+      ['Health-worker infections', 'Risk to the health workforce is unknown.', 'Occupational health reporting'],
+      ['Virological characterisation', 'Changes in severity or transmissibility would go unnoticed.', 'Reference laboratory'],
+    ];
+    $('infoGaps').innerHTML = `<tr><th class="l">Missing information</th><th class="l">Why it matters</th><th class="l">Possible source</th></tr>` + gaps.map(g => `<tr><td class="l"><b>${g[0]}</b></td><td class="l">${g[1]}</td><td class="l">${g[2]}</td></tr>`).join('');
+    const q = k => agg(ws, w => w.dq[k]), recs = q('records'), rowsIn = q('rowsIn');
+    const pc = (a, b) => b ? pct(100 * a / b) : '–';
+    const dc = D.dqCity;
+    const rows = [
+      ['hi', 'Reporting delay', `median ${D.delays.onsetReport[0]} days onset to reporting (1 in 20 take 10+ days)`, `Onset curve falls falsely in the last ${INC} days`, 'Trend taken from reporting date and validated alerts; recent days shaded'],
+      ['hi', 'Confirmed cases with no outcome yet', `${fmt(q('confNoOutcome'))} (${pc(q('confNoOutcome'), confCum)} of confirmed)`, 'Simple fatality ratio understates severity', 'Deaths given as counts; two ratios with denominators'],
+      ['hi', 'Outcome cell blank but outcome date present', `${fmt(q('outcomeBlankDated'))} records`, '"Pending" overstated; deaths whose outcome was blanked cannot be recovered', 'Deaths reported as counted; difference stated'],
+      ['md', 'Duplicate rows with different cells blanked', `${fmt(rowsIn - recs)} of ${fmt(rowsIn)} rows (${pc(rowsIn - recs, rowsIn)})`, 'Counts inflated; exact matching misses most', `Staged matching; ${fmt(D.meta.records)} records` + (D.brief && D.brief.records ? ` (reference ${fmt(D.brief.records)})` : '')],
+      ['md', 'Random blanks in key fields', `onset ${pc(q('noOnset'), recs)}, reporting date ${pc(q('noReport'), recs)}, age ${pc(q('noAge'), recs)}, sex ${pc(q('noSex'), recs)} missing`, 'Records drop out of curves and breakdowns', 'Shown as "unknown"; undated counts stated'],
+      ['md', 'Vaccination status includes doses after onset', `${fmt(q('vaxAfterOnset'))} of ${fmt(q('vaxBothDates'))} vaccinated records with both dates`, 'A crude vaccine-effectiveness comparison would be misleading', 'Vaccine effectiveness not estimated'],
+      ['md', 'Contact register never closes follow-up', `${fmt(ctReg - ctActive)} "under follow-up" with last contact over 14 days ago`, 'Active workload overstated', '14-day rule applied; register count shown alongside'],
+      ['md', 'Bed estimate includes non-cases', `${fmt(dc.inHospNotCase)} of the estimated in-hospital patients are "not a case"`, 'Mixes outbreak and other patients', 'Kept (they occupy beds); caveat stated'],
+      ['lo', 'Outcome recorded without a date', `${fmt(q('outcomeUndated'))} records`, 'Missing from weekly death and recovery counts', 'Undated deaths stated next to weekly counts'],
+      ['lo', 'Admitted without an admission date', `${fmt(q('hospNoAdmDate'))} records`, 'Weekly admissions slightly understated', 'Cumulative admissions counted from the hospital field'],
+      ['lo', 'Vaccination status blank', `${fmt(q('noVaxStatus'))} records (${pc(q('noVaxStatus'), recs)}), more than other fields`, 'Reason unknown', 'Not used in this report'],
+      ['lo', 'Contacts with no last-contact date', `${fmt(dc.contactsNoLast)} contacts`, 'Follow-up status uncertain', 'First-contact date used instead'],
+    ];
+    const lab = { hi: ['High', 'sev-hi'], md: ['Medium', 'sev-md'], lo: ['Low', 'sev-lo'] };
+    $('dqScope').textContent = `· extent shown for ${scopeName()} unless marked`;
+    $('dqTbl').innerHTML = `<tr><th class="l">Effect</th><th class="l">Issue</th><th class="l">Extent</th><th class="l">Effect on this report</th><th class="l">How it was handled</th></tr>` +
+      rows.filter(r => !/^0( |$)/.test(String(r[2]).replace(/<[^>]+>/g, ''))).map(r => `<tr><td class="l"><span class="${lab[r[0]][1]}">${lab[r[0]][0]}</span></td><td class="l"><b>${r[1]}</b></td><td class="l">${r[2]}</td><td class="l">${r[3]}</td><td class="l">${r[4]}</td></tr>`).join('');
+    const comp = [['Onset date', 1 - q('noOnset') / recs], ['Reporting date', 1 - q('noReport') / recs], ['Age', 1 - q('noAge') / recs], ['Sex', 1 - q('noSex') / recs],
+      ['Vaccination status', 1 - q('noVaxStatus') / recs], ['Outcome (confirmed)', confCum ? 1 - q('confNoOutcome') / confCum : 0]];
+    $('dqChart').innerHTML = hbars(comp.map(([l, v]) => ({ label: l, v: 100 * v, tip: `<b>${l}</b><br>${pct(100 * v, true)} present` })), { max: 100, fmtV: v => pct(v, true), ref: { v: 95, label: '95%' }, labelW: 130,
+      color: r => r.v < 80 ? 'var(--serious)' : 'var(--s-conf)' });
+  }
+
+  // ---- 12. notes (fixed)
+  const cAll = D.meta.records;
+  $('notes').innerHTML = [
+    `Source: ${D.meta.sourceFile || 'line list'}; data to the end of ${T.cut}.`,
+    `${fmt(D.meta.rowsIn)} line-list rows reduced to ${fmt(cAll)} records: ${fmt(D.meta.rowsRemoved)} duplicate rows removed by staged matching (shared id, name + area, or key fields; rows must agree wherever both have a value). ${D.meta.exactDup} rows were exact duplicates.`,
+    D.brief ? `Reference totals: ${fmt(D.brief.records)} records, ${fmt(D.brief.confirmed)} confirmed, ${fmt(D.brief.deaths)} deaths; this report: ${fmt(cAll)} records, ${fmt(agg(D.wards, w => w.confCum))} confirmed, ${fmt(agg(D.wards, w => w.deathsCum))} deaths. Differences come from de-duplication and blanked cells.` : '',
+    `Completeness (all records): onset date ${D.completeness.date_onset}%, reporting date ${D.completeness.date_report}%, age ${D.completeness.age}%, sex ${D.completeness.sex}%. ${D.confOutcomeKnownPct}% of confirmed cases have an outcome recorded. Blanks are shown as "unknown", not treated as answers.`,
+    `Recent data is incomplete: onset-date counts for the last ${INC} days; outcomes for recent cases; suspected cases are mostly reports from ${T.awaitTxt}.`,
+    `Bed use is an estimate from the line list, not measured occupancy. Contact counts are attributed to the naming case's ward.`,
+    `Not assessed: vaccine effectiveness, reproduction number, projections, infection fatality ratio, ward-level seroprevalence.`,
+    `Before release, a person must check: totals against the previous SitRep; the bed estimate against hospital returns; the wording of the highlights.`,
+    `This report contains aggregates only. Names and record identifiers are not included.`,
+  ].map(x => `<li>${x}</li>`).join('');
+
+  renderAnnex(ws);
+  $('foot').textContent = `Generated from ${D.meta.sourceFile} · Data to end of ${D.meta.cutoff} · Draft for review`;
+}
+
+// ---------------- map ----------------
+function renderMap(ws) {
+  const feats = D.geo.wards;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  feats.forEach(f => f.polys.forEach(p => p.forEach(r => r.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }))));
+  const W = 460, pad = 6, sc = (W - 2 * pad) / (x1 - x0), Hh = (y1 - y0) * sc + 2 * pad;
+  const P = ([x, y]) => `${(pad + (x - x0) * sc).toFixed(1)},${(pad + (y1 - y) * sc).toFixed(1)}`;
+  const metric = { rate: ['Confirmed per 100,000 (cumulative)', w => w.rate, fmt], p7: ['Confirmed reported, last 7 days', w => w.p7, fmt],
+    inv: ['Alerts investigated (%)', w => w.inv, v => pct(v)], cov: ['Vaccine coverage (%)', w => w.cov, v => pct(v)] }[S.map];
+  const vals = ALLW.map(metric[1]), lo = Math.min(...vals), hi = Math.max(...vals);
+  const steps = ['--seq-1','--seq-2','--seq-3','--seq-4','--seq-5','--seq-6','--seq-7'];
+  const qs = [...vals].sort((a, b) => a - b), brk = steps.slice(1).map((_, i) => qs[Math.floor((i + 1) * qs.length / steps.length)]);
+  const bin = v => { let k = 0; while (k < brk.length && v >= brk[k]) k++; return k; };
+  const selSet = new Set(ws.map(w => w.ward));
+  let s = `<svg viewBox="0 0 ${W} ${Hh.toFixed(0)}">`;
+  feats.forEach(f => {
+    const w = WS[f.name]; if (!w) return;
+    const v = metric[1](w), d = f.polys.map(p => p.map(r => 'M' + r.map(P).join('L') + 'Z').join('')).join('');
+    const t = `<b>${w.ward}</b> (${w.zone} zone)${w.pop < SMALL ? ' †' : ''}<br>Population: ${fmt(w.pop)}<br>Confirmed: ${fmt(w.confCum)} (${fmt(w.rate)} /100k)<br>Last 7 days: ${fmt(w.p7)} (prev. ${fmt(w.prev7)})<br>Investigated: ${pct(w.inv)}<br>Vaccine coverage: ${pct(w.cov)}`;
+    s += `<path class="ward-path${selSet.has(w.ward) ? '' : ' dim'}" d="${d}" fill="var(${steps[bin(v)]})" data-ward="${w.ward}" data-tip="${esc(t)}"/>`;
+  });
+  // zone outlines: draw ward labels for selection
+  feats.forEach(f => {
+    const w = WS[f.name]; if (!w || (!selSet.has(w.ward)) || selSet.size > 8) return;
+    let cx = 0, cy = 0, n = 0; f.polys[0][0].forEach(([x, y]) => { cx += x; cy += y; n++; });
+    const [px, py] = P([cx / n, cy / n]).split(',');
+    s += `<text x="${px}" y="${py}" text-anchor="middle" style="fill:var(--text-primary);font-weight:600;paint-order:stroke;stroke:var(--surface-1);stroke-width:3px;pointer-events:none">${w.ward}</text>`;
+  });
+  D.hospitals.filter(h => h.type === 'referral').forEach(h => { const [px, py] = P([h.lon, h.lat]).split(','); s += `<path d="M${px - 5},${py}h10M${px},${py - 5}v10" stroke="var(--critical)" stroke-width="3" data-tip="${esc(`<b>${h.hospital}</b> (referral)<br>Est. in hospital ${h.est} / ${h.beds} beds`)}"/>`; });
+  $('map').innerHTML = s + '</svg>';
+  const edges = [lo, ...brk, hi];
+  $('mapLegend').innerHTML = `<b style="color:var(--text-primary)">${metric[0]}</b>` + steps.map((c, i) => `<span style="--c:var(${c})">${metric[2](edges[i])}–${metric[2](edges[i + 1])}</span>`).join('') + `<span style="--c:var(--critical)">✚ Referral hospital</span>`;
+}
+
+// ---------------- annex ----------------
+let annexSort = { k: 'zone', dir: 1 };
+function renderAnnex(ws) {
+  const cols = [['ward', 'Ward'], ['zone', 'Zone'], ['pop', 'Population'], ['confCum', 'Confirmed'], ['p7', 'Last 7 d'], ['rate', 'Rate /100k'], ['deathsCum', 'Deaths'], ['inv', 'Investigated'], ['cov', 'Vacc. coverage'], ['contacts', 'Contacts']];
+  const f = { pop: fmt, confCum: fmt, p7: fmt, rate: fmt, deathsCum: fmt, inv: v => pct(v), cov: v => pct(v), contacts: fmt };
+  const rows = [...ALLW].sort((a, b) => {
+    const k = annexSort.k, va = a[k], vb = b[k];
+    const c = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+    return (c || a.ward.localeCompare(b.ward) * (k === 'zone' ? 1 : 0)) * annexSort.dir;
+  });
+  const selSet = new Set(ws.map(w => w.ward));
+  $('annexTbl').innerHTML = '<tr>' + cols.map(([k, l]) => `<th data-k="${k}">${l}${annexSort.k === k ? (annexSort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>' +
+    rows.map(w => `<tr data-ward="${w.ward}" style="cursor:pointer;${selSet.has(w.ward) ? '' : 'opacity:.35'}">` + cols.map(([k]) => {
+      let v = f[k] ? f[k](w[k]) : w[k];
+      if (k === 'ward' && w.pop < SMALL) v += ' †';
+      if (k === 'inv' && w.inv < 90) v = `<span class="badge warn">${v}</span>`;
+      if (k === 'ward' && hiLow.includes(w)) v += ' <span class="badge crit" title="High incidence, low coverage">hi/lo</span>';
+      return `<td>${v}</td>`;
+    }).join('') + '</tr>').join('');
+}
+
+// ---------------- controls ----------------
+function fillWardSelect() {
+  const ws = D.wards.filter(w => S.zone === 'all' || w.zone === S.zone);
+  $('fWard').innerHTML = '<option value="all">All wards</option>' + ws.map(w => `<option ${S.ward === w.ward ? 'selected' : ''}>${w.ward}</option>`).join('');
+}
+$('fZone').innerHTML = `<option value="all">${esc(T.place)}</option>` + D.zones.map(z => `<option>${z}</option>`).join('');
+$('fZone').onchange = e => { S.zone = e.target.value; S.ward = 'all'; fillWardSelect(); render(); };
+$('fWard').onchange = e => { S.ward = WS[e.target.value] ? e.target.value : 'all'; if (S.ward !== 'all') { S.zone = WS[S.ward].zone; $('fZone').value = S.zone; } render(); };
+$('reset').onclick = () => { S.zone = 'all'; S.ward = 'all'; $('fZone').value = 'all'; fillWardSelect(); render(); };
+$('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; };
+function pickWard(w) { S.ward = w; S.zone = WS[w].zone; $('fZone').value = S.zone; fillWardSelect(); render(); }
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-ward]'); if (t) { pickWard(t.dataset.ward); return; }
+  const th = e.target.closest('#annexTbl th'); if (th) { const k = th.dataset.k; annexSort = { k, dir: annexSort.k === k ? -annexSort.dir : (k === 'ward' || k === 'zone' ? 1 : -1) }; renderAnnex(sel()); }
+});
+function seg(id, key) { $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); render(); }); }
+seg('basisSeg', 'basis'); seg('mapSeg', 'map');
+if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+document.querySelectorAll('main > section:not(#annex) h2 .num').forEach((n, i) => n.textContent = i + 1);
+$('scenSlider').addEventListener('input', e => { S.custom = +e.target.value; render(); });
+document.querySelectorAll('[data-t]').forEach(e => e.innerHTML = T[e.dataset.t] || '');
+// hide sections without data
+const HIDE = { sScen: false, s8: !HAS.vaccination, s9: !HAS.contacts, sRisk: false, sActions: false };
+Object.entries(HIDE).forEach(([id, h]) => { if (h && $(id)) $(id).style.display = 'none'; });
+if (!HAS.map && $('map')) $('map').closest('div').style.display = 'none';
+if (!HAS.facilities) $('bedsChart').parentNode.style.display = 'none';
+if (!HAS.alerts) $('invChart').parentNode.style.display = 'none';
+if (!HAS.test_dates) $('posChart').style.display = 'none';
+document.querySelectorAll('main > section:not(#annex) h2 .num').forEach(n => n.textContent = '');
+let _n = 0; document.querySelectorAll('main > section:not(#annex)').forEach(s => { if (s.style.display !== 'none') { const n = s.querySelector('h2 .num'); if (n) n.textContent = ++_n; } });
+if (D.riskAssessment && D.riskAssessment.questions) {
+  const RA = D.riskAssessment, LC2 = { Low: 'var(--good)', Moderate: 'var(--warning)', High: 'var(--serious)', 'Very high': 'var(--critical)' };
+  const ov = Object.entries(RA.overall || {}).map(([k, v]) => `<tr><td class="l"><b>${esc(k)}</b></td><td>${LC2[v.level] ? `<span class="rating" style="--rc:${LC2[v.level]}">${v.level}</span>` : `<span class="note">${esc(v.level)}</span>`}</td><td class="l note">${esc(v.reason || v.rule || '')}</td></tr>`).join('');
+  $('rraBox').innerHTML = `<h3>Risk assessment questions (${esc(T.place)}, all areas)</h3><table><tr><th class="l">Question</th><th class="l">Likelihood</th><th class="l">Consequences</th><th>Risk</th><th class="l">Evidence</th></tr>` +
+    RA.questions.map(q => `<tr><td class="l"><b>${esc(q.question)}</b></td><td class="l">${q.likelihood}</td><td class="l">${q.consequences}</td><td><span class="rating" style="--rc:${LC2[q.risk]}">${q.risk}</span></td><td class="l note">${(q.evidence || []).map(esc).join('; ')}</td></tr>`).join('') +
+    `</table><h3>Overall risk by category</h3><table><tr><th class="l">Category</th><th>Overall risk</th><th class="l">Basis</th></tr>${ov}</table>` +
+    `<p class="note">Confidence: <b>${RA.confidence ? esc(RA.confidence.level) : '–'}</b>${RA.confidence && RA.confidence.why ? ' (' + esc(RA.confidence.why) + ')' : ''}. ${esc(RA.status || '')}</p><h3>Operational risk register (follows the filter)</h3>`;
+}
+const _render = render; render = function () { _render(); relabel(document.body); };
+fillWardSelect(); render();
+</script>
+</body>
+</html>

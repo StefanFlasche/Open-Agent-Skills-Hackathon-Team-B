@@ -1,9 +1,10 @@
 # SitRep
 
-What the Situation Report contains and how each number in it is defined. Status: **Proposed**, for team review.
+What the Situation Report contains, what form it takes and how each number in it is defined. Status: **Proposed**, for team review. The output format is the team's stated preference: an interactive, self-contained HTML file (decision D5).
 
 | Page | Use it for |
 |---|---|
+| [Specification](SitRep/Specification.md) | Numbered requirements for the output: one interactive, self-contained HTML file. Start here to review or change what we build |
 | [Report Structure](SitRep/Report-Structure.md) | Sections of the report, what each says, and where its data comes from |
 | [Indicator Catalogue](SitRep/Indicator-Catalogue.md) | Definition, formula, source and caveat for every indicator |
 

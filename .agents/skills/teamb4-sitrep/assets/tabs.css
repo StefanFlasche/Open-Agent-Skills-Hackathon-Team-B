@@ -1,0 +1,64 @@
+/* Tabs: one page for every report product. Added by unified.py; uses the colours of the report template. */
+:root { --tabbar-h: 48px; }
+html { scroll-padding-top: 112px; }
+.tabbar { display: none; }
+html.js .tabbar { display: flex; position: sticky; top: 0; z-index: 8; height: var(--tabbar-h); align-items: stretch; gap: 2px; padding: 0 24px; background: var(--ink); overflow-x: auto; white-space: nowrap; }
+.tabbar [role=tab] { appearance: none; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; background: none; color: #d9d9d9; font: 600 13.5px/1 var(--sans); padding: 0 14px; cursor: pointer; transition: color 150ms ease-in-out, border-color 150ms ease-in-out; }
+.tabbar [role=tab]:hover { color: #ffffff; }
+.tabbar [role=tab][aria-selected=true] { color: #ffffff; border-bottom-color: var(--accent); }
+.tabbar :focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
+.tabbar .tab-print { margin: 9px 0 9px auto; border: 1px solid #8a8a8a; background: none; color: #ffffff; font: 600 12.5px/1 var(--sans); border-radius: 999px; padding: 0 14px; cursor: pointer; }
+.tabbar .tab-print:hover { border-color: #ffffff; }
+.menu { top: var(--tabbar-h); }
+.tabpanel[hidden] { display: none; }
+
+/* a product that keeps its own page */
+.frame-panel iframe { display: block; width: 100%; height: calc(100vh - var(--tabbar-h)); height: calc(100dvh - var(--tabbar-h)); border: 0; background: #ffffff; }
+
+/* a written product */
+.doc-wrap { max-width: 900px; margin: 0 auto; padding: 24px 24px 48px; }
+.doc-status { display: inline-block; margin-bottom: 16px; padding: 5px 14px; border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 16px; font-size: 13px; }
+.doc-status strong { letter-spacing: 0.05em; }
+.doc-todo { border-left: 3px solid var(--warn-border); background: var(--warn-bg); padding: 12px 16px; margin: 0 0 16px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 14px; }
+.doc-todo ul { margin: 6px 0 0; padding-left: 20px; }
+mark.missing { background: var(--warn-bg); color: inherit; border-bottom: 2px solid var(--warn-border); padding: 0 2px; }
+.doc { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 36px 44px 40px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04); }
+.doc h1 { font-size: 30px; margin-bottom: 8px; }
+.doc h2 { margin: 36px 0 12px; }
+.doc h3 { font-size: 16px; margin: 24px 0 8px; }
+.doc h4 { font-size: 14px; margin: 16px 0 6px; color: var(--ink-2); }
+.doc p { margin: 0 0 12px; }
+.doc ul, .doc ol { padding-left: 22px; margin: 0 0 12px; }
+.doc li { margin-bottom: 5px; }
+.doc li.cb { list-style: none; margin-left: -20px; }
+.doc table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 13.5px; }
+.doc th { text-align: left; vertical-align: bottom; padding: 8px 10px; border-bottom: 1px solid var(--axis); color: var(--ink-2); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.doc td { padding: 7px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+.doc td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.doc img { display: block; max-width: 100%; margin: 20px auto 4px; }
+.doc p.cap { color: var(--ink-2); font-size: 13px; margin: 2px 0 18px; }
+.doc blockquote { margin: 12px 0; padding: 10px 16px; background: var(--wash); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.doc code { background: var(--wash); padding: 0 4px; border-radius: 4px; font-size: 0.92em; }
+.doc hr { border: 0; border-top: 1px solid var(--grid); margin: 24px 0; }
+.doc .eyebrow { margin: 0 0 6px; color: var(--accent-ink); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.doc .dateline { color: var(--ink-2); font-size: 14px; margin-bottom: 20px; }
+.doc .citation { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--grid); color: var(--ink-2); font-size: 13px; }
+
+@media (max-width: 880px) {
+  html.js .tabbar { padding: 0 8px; }
+  .tabbar .tab-print { display: none; }
+  .doc-wrap { padding: 16px 12px 32px; }
+  .doc { padding: 22px 16px 26px; }
+  .doc h1 { font-size: 24px; }
+  .doc table { display: block; overflow-x: auto; }
+}
+@media print {
+  .tabbar, html.js .tabbar { display: none; }
+  .doc-wrap { max-width: none; padding: 0; }
+  .doc { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
+  .doc-status, .doc-todo, mark.missing { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .doc h2, .doc h3 { break-after: avoid; }
+  .doc img, .doc tr, .doc blockquote { break-inside: avoid; }
+  .frame-panel iframe { height: 240mm; }
+  .frame-panel::before { content: "This tab holds an interactive page. To print all of it, open the file and use the Print this tab button."; display: block; font-size: 10pt; margin-bottom: 6pt; }
+}

@@ -44,14 +44,14 @@ Draft success criteria. They need to be checkable from the outputs, because that
 
 - A SitRep for a given data cut-off date, from the processed workbook and boundary files.
 - Standard sections and indicators, defined on [Report Structure](../SitRep/Report-Structure.md) and [Indicator Catalogue](../SitRep/Indicator-Catalogue.md).
-- Charts and maps that support the text.
+- Charts and maps that support the text, delivered as one interactive, self-contained HTML file. See the [Specification](../SitRep/Specification.md).
 - A statement of limitations and a list of what a person must check before the report is issued.
 
 ## Out of scope, unless we decide otherwise
 
 - Cleaning the raw workbook (Domain 1).
 - New modelling: reproduction numbers, forecasts, vaccine effectiveness estimates (Domain 3). The SitRep can report these if another team's output supplies them.
-- A live dashboard.
+- A live dashboard. The interactive HTML report (decision D5) is not one: it is a snapshot for one cut-off date, with the data fixed in the file, no server and no refresh.
 
 ## Dependencies on other domains
 

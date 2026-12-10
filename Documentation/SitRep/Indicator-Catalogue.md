@@ -74,7 +74,7 @@ The purpose is that two people, or two runs of the skill, compute the same numbe
 | V8 | Awaiting test | C3 | Line list | 1,928 | |
 | V9 | Onset to reporting | Median days, `date_reporting` − `date_onset`, confirmed | Line list | 4 (middle half 2 to 5) | Truncated for recent cases |
 | V10 | Reporting to test | Median days, `date_test` − `date_reporting` | Line list | 1 (0 to 2) | |
-| V11 | Completeness | Share of records with each key field present | Line list | Onset 94.6%, age 94.5%, sex 94.3% | Report in data notes |
+| V11 | Completeness | Share of records with each key field present | Line list | Onset 94.7%, age 94.5%, sex 94.3% | Report in data notes |
 
 ## Vaccination
 

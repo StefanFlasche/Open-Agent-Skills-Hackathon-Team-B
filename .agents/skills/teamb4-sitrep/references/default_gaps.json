@@ -1,0 +1,12 @@
+[
+  ["Hospital bed census and discharge dates", "Bed use can only be estimated from the line list; true occupancy is unknown.", "Daily bed returns from hospitals"],
+  ["Intensive care, oxygen and ventilation use", "Critical-care demand and severity trends cannot be assessed.", "Hospital reporting"],
+  ["Laboratory capacity and test volumes by area", "Cannot tell whether testing limits case detection in some areas.", "Laboratory information system"],
+  ["Record of non-pharmaceutical measures and communication", "Actions to date are incomplete; trends cannot be related to measures.", "Incident management team log"],
+  ["Vaccine supply pipeline and allocation plan", "Coverage can only be projected at current supply.", "Immunization programme"],
+  ["Model estimates (reproduction number, projections, intervention impact)", "Scenarios in this report are illustrative only.", "Modelling team"],
+  ["Population-wide seroprevalence", "Total infections are unknown.", "Community serosurvey"],
+  ["Population by sex; area of residence of contacts", "No rates by sex; contacts may be attributed to the naming case's area.", "Census; contact-tracing forms"],
+  ["Health-worker infections", "Risk to the health workforce is unknown.", "Occupational health reporting"],
+  ["Pathogen characterisation", "Changes in severity or transmissibility would go unnoticed.", "Reference laboratory"]
+]

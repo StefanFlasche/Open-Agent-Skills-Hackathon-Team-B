@@ -1,0 +1,40 @@
+{
+  "_source": "Categorical scales and matrix in the style of the WHO rapid risk assessment of acute public health events (WHO, 2012) and the current WHO RRA template. Check against the template in use before release; edit here, not in the scripts.",
+  "likelihood": ["Very unlikely", "Unlikely", "Likely", "Highly likely", "Almost certain"],
+  "likelihood_definitions": {
+    "Almost certain": "Is expected to occur in most circumstances (e.g. probability of 95% or more)",
+    "Highly likely": "Will probably occur in most circumstances (e.g. 70-94%)",
+    "Likely": "Will occur some of the time (e.g. 30-69%)",
+    "Unlikely": "Could occur some of the time (e.g. 5-29%)",
+    "Very unlikely": "Could occur under exceptional circumstances (e.g. under 5%)"
+  },
+  "consequences": ["Minimal", "Minor", "Moderate", "Major", "Severe"],
+  "consequence_definitions": {
+    "Minimal": "Limited impact on the affected population; little disruption to normal activities and services; routine responses adequate",
+    "Minor": "Minor impact for a small population or at-risk group; limited disruption; a few extra measures needed",
+    "Moderate": "Moderate impact as a large population or at-risk group is affected; moderate disruption; some additional resources",
+    "Major": "Major impact for a small population or at-risk group; major disruption; significant additional resources",
+    "Severe": "Severe impact for a large population or at-risk group; severe disruption; response overwhelmed or near it"
+  },
+  "matrix": {
+    "_rows": "likelihood, from Very unlikely to Almost certain; columns: consequences from Minimal to Severe",
+    "Very unlikely":  ["Low", "Low", "Moderate", "Moderate", "High"],
+    "Unlikely":       ["Low", "Low", "Moderate", "High", "High"],
+    "Likely":         ["Low", "Moderate", "High", "High", "Very high"],
+    "Highly likely":  ["Moderate", "Moderate", "High", "Very high", "Very high"],
+    "Almost certain": ["Moderate", "High", "High", "Very high", "Very high"]
+  },
+  "levels": ["Low", "Moderate", "High", "Very high"],
+  "level_colours": {"Low": "#0aac23", "Moderate": "#fbb315", "High": "#f18a59", "Very high": "#dc3c3d"},
+  "confidence": ["Low", "Moderate", "High"],
+  "confidence_definitions": {
+    "High": "Reliable, complete and timely information from several consistent sources",
+    "Moderate": "Information from a reliable source, with some gaps or delays, or not yet corroborated",
+    "Low": "Limited, unverified or conflicting information"
+  },
+  "standard_questions": [
+    {"id": "Q1", "question": "Risk to human health", "asks": "likelihood of further human cases and severe outcomes; consequences for health"},
+    {"id": "Q2", "question": "Risk of event spread", "asks": "likelihood of spread to new areas or across borders; consequences of that spread"},
+    {"id": "Q3", "question": "Risk of insufficient control capacities", "asks": "likelihood that capacities (surveillance, tracing, care, vaccination, IPC) are insufficient; consequences for control"}
+  ]
+}

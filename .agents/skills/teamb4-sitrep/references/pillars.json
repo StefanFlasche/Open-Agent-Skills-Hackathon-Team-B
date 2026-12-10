@@ -1,0 +1,19 @@
+{
+  "_about": "Response pillars as used in WHO external situation reports and rapid risk assessments. Order is the order used in reports.",
+  "pillars": [
+    {"id": "coordination", "name": "Coordination", "synonyms": ["coordination", "incident management", "ims", "leadership", "eoc", "partners", "3w"]},
+    {"id": "surveillance", "name": "Surveillance", "synonyms": ["surveillance", "alerts", "case finding", "active case finding", "mortality surveillance", "investigation"]},
+    {"id": "contact_tracing", "name": "Contact tracing", "synonyms": ["contact tracing", "contacts", "follow up", "follow-up"]},
+    {"id": "laboratory", "name": "Laboratory", "synonyms": ["laboratory", "lab", "testing", "diagnostics", "sequencing", "genomics"]},
+    {"id": "case_management", "name": "Case management", "synonyms": ["case management", "clinical", "treatment", "hospital", "isolation", "therapeutics"]},
+    {"id": "ipc", "name": "Infection prevention and control (IPC)", "synonyms": ["ipc", "infection prevention", "wash", "ppe", "triage"]},
+    {"id": "vaccination", "name": "Vaccination", "synonyms": ["vaccination", "vaccine", "immunization", "immunisation", "ring vaccination"]},
+    {"id": "poe", "name": "Points of entry and cross-border", "synonyms": ["points of entry", "poe", "border", "cross border", "screening", "travel"]},
+    {"id": "rcce", "name": "Risk communication and community engagement (RCCE)", "synonyms": ["rcce", "risk communication", "community engagement", "social listening", "infodemic", "health promotion"]},
+    {"id": "sdb", "name": "Safe and dignified burials", "synonyms": ["safe and dignified burial", "sdb", "burial", "burials"]},
+    {"id": "logistics", "name": "Operations support and logistics", "synonyms": ["logistics", "operations support", "supplies", "osl", "procurement"]},
+    {"id": "pseah", "name": "Prevention of sexual exploitation, abuse and harassment", "synonyms": ["pseah", "psea", "sexual exploitation"]},
+    {"id": "research", "name": "Studies and research", "synonyms": ["research", "study", "studies", "serosurvey", "trial", "clinical trial"]},
+    {"id": "funding", "name": "Funding", "synonyms": ["funding", "finance", "cfe", "appeal", "budget"]}
+  ]
+}
