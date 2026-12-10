@@ -6,6 +6,8 @@ Proposed design of the `teamb4-sitrep` skill. Status: **Proposed.** Revise after
 
 > [!NOTE]
 > **Version 1 of the skill exists** in `.agents/skills/teamb4-sitrep/` (10 December 2026). It differs from the proposal below in three ways: there is no `prepare_data.py` (de-duplication is inside `compute_indicators.py`); there is a `data_brief.py`, which lists every figure the narrative may cite with its placeholder; and there is no `references/` folder (the writing guidance is in `assets/narrative-template.md`). The description is 193 characters. The skill folder is the authority; this page has not been rewritten to match.
+>
+> **Changes after the first agent test (`v01`), 10 December 2026:** a `.trend` placeholder that prints the direction with the size ("up 87%"), so the model no longer types "up" or "down"; the build stops with a clear message if the boundary file is not the ward file; the narrative template and the check's failure line say that dates and ages in prose count as typed figures; `SKILL.md` says that "for the Ministry" names the reader, not the issuer, and to use `.venv/bin/python` when a virtual environment was needed. Flags, existing placeholders, output paths and `compute_indicators.py` are unchanged.
 
 ## Design position
 
@@ -47,7 +49,7 @@ The prototype's scripts in `_prototype/sitrep/` already follow the input and net
 ## Front matter
 
 > [!NOTE]
-> The draft description below is about 330 characters. It needs cutting to 200 for the desktop app (PORT-3). The name is open question T11.
+> This is the early draft, kept for the record. The skill's real front matter is in its `SKILL.md`: name `teamb4-sitrep`, description 193 characters.
 
 ```yaml
 ---

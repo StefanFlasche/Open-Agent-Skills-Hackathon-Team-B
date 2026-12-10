@@ -14,14 +14,14 @@ Produces a situation report for decision-makers as one HTML file that opens offl
 ## Inputs
 
 - **Required:** the processed outbreak workbook (`.xlsx`) with the sheets `linelist`, `contacts`, `vaccinations`, `serosurvey`, `alerts`, `facilities` and `population`. If there is a raw and a processed workbook, use the processed one. The scripts do not clean raw data.
-- **Optional:** ward boundaries as GeoJSON with a `ward` property on each feature (for the map; use the processed file if there are two). Without it the report has no map.
-- **Optional, from the user's request:** title, place name, issuing organisation, report number, issue date, length of the reporting period in days (default 7). Do not invent an issuer, a report number or an issue date. Leave out what was not given.
+- **Optional:** ward boundaries as GeoJSON, one feature per ward, each with a `ward` property (for the map). If there are several GeoJSON files, use the ward one, not health zones or other areas; if there is a raw and a processed copy, use the processed one. Without it the report has no map.
+- **Optional, from the user's request:** title, place name, issuing organisation, report number, issue date, length of the reporting period in days (default 7). Do not invent an issuer, a report number or an issue date. Leave out what was not given. "For the Ministry" names the reader, not the issuer: set an issuer only when the user says who issues the report.
 
 If you cannot find the workbook, ask for it. Do not ask about anything else before starting.
 
 ## Tools and resources
 
-- Python 3 with `pandas` and `openpyxl` (listed in `requirements.txt`). Check first: `python3 -c "import pandas, openpyxl"`. If they are missing, install them, in a virtual environment at `.venv/` if the system Python refuses. If they cannot be installed, stop and tell the user. Nothing else needs the network.
+- Python 3 with `pandas` and `openpyxl` (listed in `requirements.txt`). Check first: `python3 -c "import pandas, openpyxl"`. If they are missing, install them, in a virtual environment at `.venv/` if the system Python refuses. If you use `.venv/`, write `.venv/bin/python` in place of `python3` in every command below. If they cannot be installed, stop and tell the user. Nothing else needs the network.
 - `scripts/compute_indicators.py`: removes duplicate records and computes every indicator.
 - `scripts/data_brief.py`: lists every figure you may cite, with its placeholder.
 - `scripts/build_report.py`: builds the HTML report and a text summary. Standard library only.
@@ -52,7 +52,7 @@ Write everything to `outputs/sitrep/` in the project folder, unless the user nam
    The brief is your only source of figures. Do not calculate anything yourself.
 
 3. **Write the narrative.** Copy `assets/narrative-template.md` to `outputs/sitrep/narrative.md`, read its guidance, and write every block. Write the highlights last. The rules that matter most:
-   - **Never type a figure.** Write its placeholder from the brief, such as `{{C2}}`. If a figure is not in the brief, say it in words or leave it out.
+   - **Never type a figure.** Write its placeholder from the brief, such as `{{C2}}`. A date or an age is a figure too. If a figure is not in the brief, say it in words or leave it out.
    - **Never call the most recent counts a fall, a slowdown or a peak.** Recent onset-date and reporting-date counts are incomplete and will rise. Judge the trend from the period against the previous period and from complete weeks.
    - **Never say whether vaccination is working, and never give a reproduction number or a projection.** This data cannot support them.
    - **Never give a fatality figure without the reason it is uncertain** in the same paragraph.

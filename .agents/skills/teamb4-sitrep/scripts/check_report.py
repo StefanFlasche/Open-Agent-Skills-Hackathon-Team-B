@@ -90,7 +90,8 @@ def main():
         bare = bare.replace(token, "")
     # a typed figure is a token with a digit and no letter; names such as H5N12 are left alone
     typed = sorted({m.group(0) for m in re.finditer(r"\S*\d\S*", bare) if not re.search(r"[A-Za-z]", m.group(0))})
-    record("No typed figures in the narrative", not typed and len(placeholders) > 0, f"{len(placeholders)} placeholders; typed figures: {typed or 'none'}")
+    record("No typed figures in the narrative", not typed and len(placeholders) > 0, f"{len(placeholders)} placeholders; typed figures: {typed or 'none'}"
+           + (". Dates and ages count as figures: use a placeholder, an age-group label from the brief, or words" if typed else ""))
     body_text = re.sub(r"<(script|style)\b.*?</\1>", "", page, flags=re.S)
     record("No unfilled placeholders in the page", "{{" not in body_text and "}}" not in body_text, "no stray {{ or }}")
 

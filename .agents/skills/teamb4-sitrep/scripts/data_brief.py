@@ -39,7 +39,8 @@ def indicator_lines(iid, e, refs):
     if "change_pct" in e:
         c = e["change_pct"]
         word = "no change" if abs(c) < 0.5 else ("up" if c > 0 else "down")
-        subs.append(f"`{{{{{iid}.change}}}}` = {refs.text(iid + '.change')} ({word} on the previous period)")
+        subs.append(f"`{{{{{iid}.trend}}}}` = {refs.text(iid + '.trend')} (change on the previous period, with its direction: use this in a sentence)")
+        subs.append(f"`{{{{{iid}.change}}}}` = {refs.text(iid + '.change')} (size only, direction: {word})")
     for k, v in e.items():
         if k in SKIP:
             continue

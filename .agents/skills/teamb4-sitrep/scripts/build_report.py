@@ -127,6 +127,9 @@ class Refs:
             return fmt(e["value"], e["format"])
         if parts[1] == "change":
             return fmt(abs(e["change_pct"]), "pct")
+        if parts[1] == "trend":  # direction and size together, so the direction is never typed by hand
+            c = e["change_pct"]
+            return "no change" if abs(c) < 0.5 else ("up " if c > 0 else "down ") + fmt(abs(c), "pct")
         node = e
         for p in parts[1:]:
             node = node[p]
@@ -702,6 +705,11 @@ def main():
         except ValueError:
             sys.exit(f"--issue-date must be YYYY-MM-DD, got {a.issue_date!r}")
     geo = json.loads(read(a.geo)) if a.geo else None
+    if geo is not None:
+        feats = geo.get("features") or []
+        if not feats or any("ward" not in (f.get("properties") or {}) for f in feats):
+            sys.exit(f"{a.geo} is not a ward boundary file: every feature needs a 'ward' property. "
+                     "Pass the file with one feature per ward (not health zones), or leave --geo out to build without a map.")
     page, summary = build(json.loads(read(a.indicators)), read(a.narrative), geo, read(a.template), a)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:

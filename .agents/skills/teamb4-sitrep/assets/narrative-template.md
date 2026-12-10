@@ -14,9 +14,14 @@ FIGURES
   {{ward:NAME.confirmed}}, and the build script puts the figure in. This covers counts,
   percentages, rates, dates of the period, and lengths of time ({{param:period_days}} days,
   not "seven days").
+- For a change between periods use the .trend form, for example {{C2.trend}}, which prints the
+  direction and the size together ("up 87%"). Do not type "up" or "down" yourself.
 - Typed digits fail the check. Three things are allowed as typed text: names that contain a
   letter (such as a virus subtype), "100,000" as a rate unit, and age-group labels as the
   brief writes them.
+- A date ("13 April") and an age you make up ("under 15") are typed figures too. Use {{cut_off}},
+  {{period}} or {{previous_period}} for dates, the brief's age-group labels for ages, or words
+  ("the latest complete week", "school-age children").
 - If the figure you want is not in the brief, do not work it out. Say it in words, or leave it out.
 - Compare only like with like: the period against the previous period, never a part week or an
   incomplete week against a full one.
