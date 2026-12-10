@@ -26,7 +26,7 @@ Ordered list of what to do next. Written 10 December 2026. Reorder freely; keep 
 
 6. **Review the [Specification](../SitRep/Specification.md)** and settle its open decisions (S1 to S7). Open the prototype report first: it shows what the requirements mean in practice.
 7. **Settle the other open questions that block design**: reporting period, whether the skill needs the MCP server to function. See [Open Questions](Open-Questions.md).
-8. **Write `teamb4-sitrep` v1.** Done on 10 December 2026: `.agents/skills/teamb4-sitrep/`. The scripts pass their checks from a clean checkout. **Not yet tested by an agent**: run `v01` next.
+8. **Write `teamb4-sitrep` v1.** Done on 10 December 2026: `.agents/skills/teamb4-sitrep/`. The scripts pass their checks from a clean checkout. Tested by an agent in `v01` on 10 December 2026: all checks pass, see [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#scoring-a-run).
 9. **Build the data preparation step** that turns the processed workbook into de-duplicated aggregates with no personal data.
 10. **Build the MCP server** on a Cloudflare Worker serving those aggregates. See [MCP Server](../Architecture/MCP-Server.md).
 11. **Test, evaluate, refine**: v01, v02, ... each in a new chat, each compared with the baseline and the previous version.
