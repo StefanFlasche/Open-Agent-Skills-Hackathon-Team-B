@@ -78,9 +78,9 @@ are too small to copy and are not used.
 
 ## Inputs
 
-- Processed files only, under `data-scenario-B/processed/`.
-- Last day: 28 April 2026.
-- Do not copy personal names into any output.
+- **Processed outbreak data (schema-agnostic discovery):** Inspect available processed files under the workspace data directory (e.g., `data-scenario-B/processed/` when present, or any user-specified dataset in `.xlsx`, `.duckdb`, `.sqlite`, `.csv`, `.tsv`, `.parquet`, `.json`, or `.rds`, plus optional spatial boundaries in `.geojson`, `.gpkg`, or `.shp`). Never use uncleaned raw exports unless cleaning is explicitly requested and documented first.
+- **Extract / cutoff date ($T_{\text{cutoff}}$):** Read from dataset metadata/data dictionary or user prompt (e.g., `28 April 2026` for Scenario B); if unstated, infer from the maximum event date across surveillance tables and log how it was determined.
+- **Privacy rule:** Never copy personal names or direct PII into any output file.
 
 ## Tools and resources
 
@@ -107,35 +107,51 @@ Topic skills, in this order:
 
 ## Instructions
 
-1. Write `outputs/descriptive-epi/data_quality.csv` before the topic skills.
-   One row per check: line-list rows, counts of each `case_type`, missing
-   `id`, duplicate non-missing `id`, missing onset, missing age, missing
-   sex, and negative onset-to-report delays. These are the missing-data and
-   duplicate-data notes. Do not drop rows here; each topic skill applies
-   its own exclusions and counts them.
+0. **Discover schema, map semantic roles, and run pre-flight validation (`outputs/descriptive-epi/schema_mapping.json`)**
+   - Inspect all available processed files, database tables, workbook sheets, spatial layers, and any embedded data dictionary or README.
+   - Classify each discovered source into a **semantic role**: `cases` (line list or aggregated counts), `denominators` (population), `contacts`, `serosurvey`, `surveillance_funnel` (alerts), `vaccinations`, `facilities`, `mobility`, `geography`, or `metadata`.
+   - Map source columns to canonical semantic roles and save `outputs/descriptive-epi/schema_mapping.json`:
+     - Identifiers & PII keys: `record_id`, `person_key` (flagged as PII—used only for deduplication/linkage and never exported)
+     - Classification & outcomes: `case_status`, `outcome`
+     - Geography & demographics: `geo_unit`, `geo_parent`, `age` (plus `age_unit` if ages may be in months/days) or `age_band`, `sex`
+     - Timelines: `onset_date`, `visit_date`, `admission_date`, `sample_date`, `report_date`, `test_date`, `outcome_date`, `first_exposure_date`, `last_exposure_date`, `vaccination_date`
+     - Denominators, interventions & contacts: `pop_count`, `vax_doses`, `contact_from`, `contact_to`, `contact_age`, `contact_sex`, `contact_outcome`, `followup_status`, `sero_result`, `alerts_count`, `investigated_count`, `validated_count`
+   - **Standardize labels, align keys & parse denominators dynamically:**
+     - Inspect all unique values of `case_status` (case-insensitive, trimmed) and bucket them into **Confirmed**, **Probable / Suspected**, and **Excluded / Non-case**; pause and confirm with the user if any table, column, or status label is ambiguous.
+     - Harmonize join keys (whitespace, casing, accents, punctuation, code vs. name) across `cases`, `denominators`, and `geography`; cross-check population totals between tabular denominators and spatial boundaries and log any discrepancies.
+     - Parse exact age-band boundaries from `denominators` (converting `age_unit` months/days to years if needed) and enforce the **denominator-driven stratification rule**: only compute stratified rates where matching denominators exist (never fabricate a 50/50 sex split when sex-specific population is absent).
+   - **Pre-flight stop checks & skill gating:**
+     - Stop and alert the user if the input appears to be an uncleaned raw export with conflicting encodings/corrupt dates, if `case_status` cannot separate non-cases from cases, if `> 10%` of cases fail to match denominator geographic keys after normalization, or if impossible values (`AR > 100%`, negative ages) occur.
+     - Record all absent semantic fields (`schema_gaps`, e.g., missing sampling date, missing outpatient visit date, missing sex-specific population, missing contact residence, missing assay $Se$/$Sp$) in `schema_mapping.json` so downstream skills never silently substitute unlabelled proxies and every gap feeds directly into the final to-do list.
+     - Determine which topic skills are eligible to run given the discovered schema; mark skills whose required semantic tables/columns are absent as `skipped` (with missing fields noted) in `index.csv` rather than failing or inventing proxies.
+
+1. Write `outputs/descriptive-epi/data_quality.csv` before the topic skills (without dropping rows).
+   One row per check using the mapped canonical columns: line-list rows, counts of every raw `case_status` value, missing `record_id`, duplicate non-missing `record_id`, missing `onset_date`, missing `report_date`, missing `age`, missing `sex`, missing `geo_unit`, negative date intervals (`report_date < onset_date`, `admission_date < onset_date`, `test_date < onset_date`), impossible ages (`< 0`), and unmatched geographic keys against `denominators`. These are the missing-data, duplicate-data, and timeline-integrity notes. Do not drop rows here; order 0 and each topic skill apply and log their own exclusions.
 2. Run `B2_epi_confirmed-count` (order 0) first. It writes
    `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`, the line list
    with duplicate records of the same person removed and names dropped. Every later skill
-   that reads the `linelist` sheet reads that file instead, so all denominators count
-   people, not rows. The exception is `B2_epi_transmission-trees`, which matches contacts to
-   cases by name and keeps the processed sheet; it must say that duplicates were not removed.
-   If order 0 fails, the later skills read the processed sheet and the index says so.
-3. For each skill in the table, read `.agents/skills/<folder>/SKILL.md` and
-   do that analysis. `B2_epi_cfr_skill` writes to `outputs/case-fatality/`. Every
-   other skill writes under `outputs/descriptive-epi/<folder>/`.
-4. If a skill cannot be finished, write the error in the index and continue
-   with the next skill. Do not invent the missing numbers.
+   that reads the line list reads that file instead (alongside `schema_mapping.json`), so all
+   denominators count people, not rows. The exception is `B2_epi_transmission-trees`, which
+   matches contacts to cases by name and keeps the processed sheet; it must say that duplicates
+   were not removed. If order 0 fails or is skipped, the later skills read the processed sheet
+   and the index says so.
+3. For each eligible skill in the table, read `.agents/skills/<folder>/SKILL.md` and
+   do that analysis using the discovered `schema_mapping.json`. `B2_epi_cfr_skill` writes to
+   `outputs/case-fatality/`. Every other skill writes under `outputs/descriptive-epi/<folder>/`.
+4. If a skill cannot be finished, write the error (`failed`) or missing-schema reason (`skipped`)
+   in `index.csv` and continue with the next skill. Do not invent the missing numbers.
 5. After the topic skills, write the descriptive analysis. Explain what was
-   done, in this order: who is counted (the de-duplicated confirmed count from
-   `B2_epi_confirmed-count/confirmed_count.csv` and its difference from the official total), when cases occurred, who they are,
-   where they are, how severe confirmed disease has been, how long the
-   measured delays are, what the laboratory and vaccination figures say,
+   done, in this order: schema & data provenance (citing `schema_mapping.json` and
+   `data_quality.csv`), who is counted (the de-duplicated confirmed count from
+   `B2_epi_confirmed-count/confirmed_count.csv` and its difference from the official total),
+   when cases occurred, who they are, where they are, how severe confirmed disease has been,
+   how long the measured delays are, what the laboratory and vaccination figures say,
    and what contact tracing shows. For each figure, name the CSV it came
    from. This is the "explain the dimensions of what was done" note.
-6. End with a to-do list: analyses that were not possible, or that a person
-   still needs to check, including any best-reading definition that rested
-   on a missing date (sampling date, sex-specific population, contact
-   residence).
+6. End with a to-do list populated directly from `schema_gaps` and skipped/failed skills:
+   analyses that were not possible, or that a person still needs to check, including any
+   best-reading definition that rested on a missing date or denominator (e.g., sampling date,
+   outpatient visit date, sex-specific population, contact residence).
 7. Timeliness in the synthesis is the onset-to-report summary from the
    epidemic-curve skill, not a new calculation.
 8. Do not claim vaccine effectiveness, a reproduction number, or an
@@ -143,18 +159,20 @@ Topic skills, in this order:
 
 ## Outputs
 
+- `outputs/descriptive-epi/schema_mapping.json` (discovered tables/files, inferred cutoff date, canonical column and `case_status` mappings, age bins, denominator parity checks, and `schema_gaps`)
 - `outputs/descriptive-epi/data_quality.csv`
 - `outputs/descriptive-epi/index.csv` with columns `order`, `skill`,
-  `board_note`, `csv_paths`, `status` (`done` or `failed`), `notes`
+  `board_note`, `csv_paths`, `status` (`done`, `skipped`, or `failed`), `notes`
 - `outputs/descriptive-epi/descriptive_analysis.md`
 - The CSV datasets required by each topic skill
 
 ## Success criteria
 
-- `index.csv` has one row per skill in the table, including order 0.
+- `schema_mapping.json` and `data_quality.csv` exist before topic skills run and document every mapped table, column, `case_status` bucket, inferred cutoff date, and `schema_gaps` entry without undocumented proxies.
+- `index.csv` has one row per skill in the table, including order 0, with valid status (`done`, `skipped`, or `failed`).
 - Confirmed counts quoted anywhere in the analysis equal `confirmed_unique`.
 - Every `done` row points to a CSV that exists and has a header.
-- The narrative quotes those CSVs and contains the to-do list.
+- The narrative quotes those CSVs and contains the to-do list reconciled with `schema_gaps`.
 - No personal names appear in `outputs/descriptive-epi/`.
 
 ## Limitations and human review

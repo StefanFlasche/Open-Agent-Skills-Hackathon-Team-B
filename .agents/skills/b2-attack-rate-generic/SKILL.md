@@ -32,23 +32,31 @@ description: Schema-agnostic calculation of overall, stratified (geographic, dem
 
 1. **Discover files, tables, and schemas**
    - Inspect all available data files, database tables, workbook sheets, and any embedded data dictionary or README.
+   - Check whether an **upstream de-duplicated, PII-stripped line list** already exists (e.g., `linelist_deduplicated.xlsx` or an equivalent table produced by an earlier pipeline step). If present and verified, prefer it for population case counts and log which source was used; note explicitly when name-based contact or serosurvey linkage still requires the original key-bearing table (never copying personal names into any output).
    - Classify each source into a **semantic role**: `cases` (line list or aggregated counts), `denominators` (population or cohort size), `contacts`, `serosurvey`, `surveillance_funnel`, `geography`, or `metadata`.
-   - Produce and save an explicit **schema mapping table** (`schema_mapping.json` / Markdown table in the report) mapping source columns to canonical semantic roles:
-     - `record_id`, `person_key` (e.g., name/subject ID if present), `case_status`, `geo_unit` (and optional `geo_parent`), `age` (plus `age_unit` if ages may be in months/days) or `age_band`, `sex`, `onset_date` / `report_date`, `pop_count`, `exposure_group`, `contact_outcome`, `followup_status`, `first_exposure_date`, `vaccination_date`, `sero_result`.
+   - Infer the **extract / cutoff date** ($T_{\text{cutoff}}$) from metadata, data dictionary, or the maximum event date across tables (log how it was determined).
+   - Produce and save an explicit **schema mapping & provenance file** (`schema_mapping.json` plus a Markdown table in the report) mapping source columns to canonical semantic roles:
+     - Identifiers & privacy keys: `record_id`, `person_key` (flagged as PII—used only for deduplication/linkage and never exported)
+     - Classification & outcomes: `case_status`, `outcome`
+     - Geography & demographics: `geo_unit`, `geo_parent`, `age` (plus `age_unit` if ages may be in months/days) or `age_band`, `sex`, `exposure_group`
+     - Timelines: `onset_date`, `report_date`, `admission_date`, `sample_date`, `test_date`, `outcome_date`, `first_exposure_date`, `last_exposure_date`, `vaccination_date`
+     - Denominators & secondary cohorts: `pop_count`, `contact_outcome`, `followup_status`, `sero_result`
+   - Explicitly record **absent semantic fields (`schema_gaps`)** (e.g., missing sex-specific population, missing contact residence, missing sampling/visit date, missing assay $Se$/$Sp$, missing geometry) so no downstream step silently substitutes an unlabelled proxy.
    - If multiple candidate tables, columns, or date fields could plausibly serve the same role and the choice materially changes results, **pause and confirm the mapping with the user** before computing.
 
-2. **Standardize labels, align keys, and check denominator compatibility**
+2. **Profile pre-cleaning data quality (`data_quality.csv`), standardize labels, and align keys**
+   - **Pre-cleaning data-quality gate**: Before dropping or filtering any rows, write `data_quality.csv` (one row per check: total rows, counts of every raw `case_status` value, missing `record_id`, duplicate non-missing `record_id`, missing `onset_date`/`report_date`/`age`/`sex`/`geo_unit`, negative date intervals such as `report_date < onset_date`, impossible ages, and any stratum where raw cases exceed denominator).
    - Inspect all unique values of `case_status` (case-insensitive, trimmed) and map them into three buckets:
      - **Confirmed** (e.g., lab-confirmed, positive)
      - **Probable / Suspected** (pending test, clinically compatible, probable)
      - **Excluded / Non-case** (ruled out, tested negative, discarded, non-case)
      - If a dataset has only confirmed cases (no status column) or uses ambiguous labels, state the mapping explicitly or ask the user.
-   - Harmonize join keys (whitespace, casing, accents, punctuation, geographic code vs. name) between `cases`, `denominators`, and `geography`; log any unmatched keys or denominator discrepancies across files.
+   - Harmonize join keys (whitespace, casing, accents, punctuation, geographic code vs. name) between `cases`, `denominators`, and `geography`; cross-check population totals across tables and spatial files and log any unmatched keys or discrepancies.
    - **Dynamic age-bin alignment**:
      - Parse the exact age-band boundaries from the `denominators` table (e.g., `0-4`, `5-14`, `15-64`, `65+`, or 5-/10-year bands, or `<1`, `1-4`, etc.).
      - If `cases` has numeric `age` (convert months/days to years if an `age_unit` column exists), bin cases dynamically into the denominator's exact age bands.
-     - If `cases` only has pre-binned `age_band`, check whether case and denominator bands match or can be coarsened to a common partition; if incompatible, skip age-specific AR and explain why.
-   - **Denominator-driven stratification rule**: Only compute stratified attack rates for dimensions that have matching denominators (e.g., compute sex-specific AR *if and only if* sex-stratified denominators exist; otherwise report sex counts and proportions of cases and flag the missing denominator rather than assuming a 50/50 split).
+     - If `cases` only has pre-binned `age_band`, check whether case and denominator bands match or can be coarsened to a common partition; if incompatible, skip age-specific AR, record the gap in `schema_gaps`, and explain why.
+   - **Denominator-driven stratification rule**: Only compute stratified attack rates for dimensions that have matching denominators (e.g., compute sex-specific AR *if and only if* sex-stratified denominators exist; otherwise report sex counts and proportions of cases and log the missing denominator in `schema_gaps` rather than assuming a 50/50 split).
 
 3. **Clean, deduplicate, and handle missing values**
    - For individual-level line lists, check for and remove duplicates in auditable stages:
@@ -97,7 +105,8 @@ description: Schema-agnostic calculation of overall, stratified (geographic, dem
 ## Outputs
 Save deliverables in an output folder (default: `outputs/attack_rates/`):
 - **Schema & audit artifacts**:
-  - `schema_mapping.json`: discovered tables/files, column mappings, case-status value mappings, age-bin definitions, and which modules ran vs. were skipped.
+  - `schema_mapping.json`: discovered tables/files, inferred cutoff date, column and case-status mappings, age-bin definitions, explicit `schema_gaps` (absent fields / unlabelled-proxy warnings), and per-module status (`done`, `skipped`, or `failed` with reason and CSV paths).
+  - `data_quality.csv`: pre-cleaning data-quality audit (one row per check: raw row count, raw `case_status` counts, missing/duplicate IDs, missing key dates/stratifiers, negative date intervals, impossible values).
   - Reproducible analysis script (e.g., `calculate_attack_rates.py` or `.R`).
 - **Tabular outputs (CSV, generated for each applicable module)**:
   - `attack_rates_geo.csv` *(Module A/B/E)*: overall and geographic strata with confirmed and sensitivity counts, denominators, crude AR (`%` and per-population scale), Wilson 95% CIs, ARRs, age-standardized AR (if Module B ran), surveillance metrics (if Module E ran), and small-cell flags.
@@ -110,12 +119,12 @@ Save deliverables in an output folder (default: `outputs/attack_rates/`):
   - `fig_sar_comparison.png` *(if Module D ran)*: clinical SAR bounds vs. infection SAR and/or vaccination-timing SAR.
 - **Summary report (`attack_rate_report.md`)** containing:
   - Input inventory, extract/cutoff date, and the explicit **schema & value mapping** used.
-  - Deduplication and exclusion audit table (initial rows → duplicates removed → non-cases excluded → missing-stratifier counts).
-  - Active vs. skipped modules and reasons (e.g., missing sex denominators, no serosurvey, unknown assay $Se$/$Sp$).
+  - Pre-cleaning `data_quality.csv` summary and deduplication/exclusion audit table (initial rows → duplicates removed → non-cases excluded → missing-stratifier counts).
+  - Active vs. skipped/failed modules and a dedicated **schema gaps & to-do list** detailing analyses that were not possible or relied on missing fields (e.g., missing sex-specific population, missing contact residence, unknown assay $Se$/$Sp$).
   - Statistical methods, key results, tables, embedded figures, verification status, and caveats.
 
 ## Success criteria
-- **Explicit schema provenance**: `schema_mapping.json` and `attack_rate_report.md` fully document every mapped table, column, case-status label, age bin, and skipped module without relying on undocumented assumptions.
+- **Explicit schema provenance & pre-cleaning audit**: `schema_mapping.json`, `data_quality.csv`, and `attack_rate_report.md` exist and fully document every mapped table, column, case-status label, age bin, missing-field gap, and module status (`done`/`skipped`/`failed`) without relying on undocumented proxies.
 - **Accounting identity holds**: Stratified case counts (including explicit `Unknown` rows) sum identically to overall totals across every dimension, and summed geographic/demographic denominators match total population at risk.
 - **Clean numerators verified**: Zero ruled-out/non-case records enter any attack-rate numerator, and deduplication counts are logged and reproducible.
 - **Mathematically valid rates and CIs**: Every stratum satisfies $0 \le \text{CI}_{\text{low}} \le \text{AR} \le \text{CI}_{\text{high}} \le 100\%$ (no `AR > 100%` or negative CI bounds), and Confirmed-only AR $\le$ Confirmed + Suspected/Probable AR in every stratum.
