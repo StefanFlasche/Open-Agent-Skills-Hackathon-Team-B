@@ -4,6 +4,9 @@ Proposed design of the `teamb4-sitrep` skill. Status: **Proposed.** Revise after
 
 [[_TOC_]]
 
+> [!NOTE]
+> **Version 1 of the skill exists** in `.agents/skills/teamb4-sitrep/` (10 December 2026). It differs from the proposal below in three ways: there is no `prepare_data.py` (de-duplication is inside `compute_indicators.py`); there is a `data_brief.py`, which lists every figure the narrative may cite with its placeholder; and there is no `references/` folder (the writing guidance is in `assets/narrative-template.md`). The description is 193 characters. The skill folder is the authority; this page has not been rewritten to match.
+
 ## Design position
 
 **Scripts compute; the model writes.** Every number in the report comes from a bundled script that de-duplicates the line list and calculates the indicators the same way each time. The model's job is to run the scripts, read their output, write the narrative and apply the caveats. A script then assembles the HTML report from the numbers and the narrative.

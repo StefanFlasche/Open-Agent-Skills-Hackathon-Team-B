@@ -16,17 +16,17 @@ Ordered list of what to do next. Written 10 December 2026. Reorder freely; keep 
 
 ## Next: before any skill is written
 
-1. **Agree the skill name** (open question T11). Proposed: `sitrep`, or `teamb4-sitrep` to carry the team name. The name fixes the folder, the test run folders and the branch names.
+1. **Agree the skill name.** Done: `teamb4-sitrep` (D9).
 2. **Link the skills folder** so Claude Code can see skills. Done on 10 December for the workspace that has the repository as a subfolder (D7). Anyone who opens the repository itself as their workspace runs `sh setup.sh` instead. See [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#before-anything-else).
-3. **Decide how to keep the wiki out of the baseline.** The wiki is committed, so a test run can read our reference figures and de-duplication method. Options: [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs).
-4. **Run the no-skill baseline.** It can only be run while no skill of that name exists, so it has to come before any skill is written. Prompt and procedure: [Testing and Evaluation](../Skill/Testing-and-Evaluation.md).
-5. **Review the baseline output against the draft success criteria** in [Goals and Scope](Goals-and-Scope.md). Record what it got wrong; that list is the skill's job description.
+3. **Decide how to keep the wiki out of the baseline.** Done for the baseline: it was built from the original commit (D10). Still open for skill tests (T9). The wiki is committed, so a test run can read our reference figures and de-duplication method. Options: [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs).
+4. **Run the no-skill baseline.** Done on 10 December 2026: `runs/teamb4-sitrep/baseline/`. It can only be run while no skill of that name exists, so it has to come before any skill is written. Prompt and procedure: [Testing and Evaluation](../Skill/Testing-and-Evaluation.md).
+5. **Review the baseline output against the draft success criteria** (first notes are on the Testing page; a person still has to open and read the baseline report) in [Goals and Scope](Goals-and-Scope.md). Record what it got wrong; that list is the skill's job description.
 
 ## Then: build
 
 6. **Review the [Specification](../SitRep/Specification.md)** and settle its open decisions (S1 to S7). Open the prototype report first: it shows what the requirements mean in practice.
 7. **Settle the other open questions that block design**: reporting period, whether the skill needs the MCP server to function. See [Open Questions](Open-Questions.md).
-8. **Write `teamb4-sitrep` v1** following [Skill Design](../Skill/Skill-Design.md), starting with the parts the baseline got wrong.
+8. **Write `teamb4-sitrep` v1.** Done on 10 December 2026: `.agents/skills/teamb4-sitrep/`. The scripts pass their checks from a clean checkout. **Not yet tested by an agent**: run `v01` next.
 9. **Build the data preparation step** that turns the processed workbook into de-duplicated aggregates with no personal data.
 10. **Build the MCP server** on a Cloudflare Worker serving those aggregates. See [MCP Server](../Architecture/MCP-Server.md).
 11. **Test, evaluate, refine**: v01, v02, ... each in a new chat, each compared with the baseline and the previous version.

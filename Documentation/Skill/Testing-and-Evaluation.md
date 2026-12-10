@@ -7,7 +7,7 @@ How we test the skill with the hackathon's `ai-hackathon-testing` harness, and h
 ## Before anything else
 
 > [!IMPORTANT]
-> **Run the no-skill baseline before creating `.agents/skills/teamb4-sitrep/`.** The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
+> **Done on 10 December 2026: the no-skill baseline exists** (`runs/teamb4-sitrep/baseline/`, branch `teamb4-sitrep/baseline`, built from commit `75ddb5c`), and the skill folder was created after it. For any future skill: run its baseline before creating its folder. The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
 
 Also do these once:
 
@@ -124,7 +124,7 @@ Keep one row per run on this page.
 
 | Run | Date | Skill version notes | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Observations |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| baseline | | No skill | | | | | | | | | |
+| baseline | 2026-12-10 | No skill. Fresh agent, checkout of `75ddb5c` (no wiki). Scored from the agent's own report and its key-figures file; **the HTML has not been opened or read by a person yet** | pass | pass | not checked | not checked | not checked | fail | not checked | not checked | 51,676 records and 8,642 confirmed after its own fuzzy de-duplication (ours: 51,672 and 8,640). Said the recent fall is reporting delay. Gave a reproduction number (about 1.35), a vaccine protection estimate (37%), projections to 12 May and an estimate of about 17,900 true cases resting on one assumption. Wrote HTML with seven PNG charts without being asked for a format. Took about 27 minutes. |
 | v01 | | | | | | | | | | | |
 
 Use pass, partial or fail in each numbered column. Under "Observations", record what the run did that surprised you. Those notes decide what changes in the next version.
@@ -144,6 +144,8 @@ The baseline tells us what the skill is for. Our predictions, from [Analytical P
 | Prints example rows | The personal data rule |
 
 If a prediction is wrong and the baseline handles something well, the skill does not need to say it. Shorter skills are followed better.
+
+**What the baseline of 10 December showed** (one run, from the agent's report): the de-duplication and decline predictions were wrong, as it handled both. The vaccine effectiveness prediction was right, and it also produced a reproduction number and projections. So the rules in `SKILL.md` that earn their place are the ones against unsupported estimates. The scripts are still needed for a different reason: the baseline's totals differ slightly from ours, and would differ again on another run.
 
 ## Evaluating beyond a single run
 

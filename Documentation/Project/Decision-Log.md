@@ -6,6 +6,8 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Decision | Reason | Decided by |
 |---|---|---|---|---|
+| D10 | 2026-12-10 | Test runs are based on the original hackathon commit `75ddb5c`, not on the last commit. The no-skill baseline was created this way. | The last commit holds the wiki, with our reference figures and methods; `75ddb5c` is the clean state the harness assumes. This departs from the harness's wording ("current commit"). Closes open question T9 for the baseline; skill tests need the same base. | [Testing and Evaluation](../Skill/Testing-and-Evaluation.md) |
+| D9 | 2026-12-10 | The skill is `teamb4-sitrep`, in `.agents/skills/teamb4-sitrep/SKILL.md`. Replaces proposal P2 and closes open question T11. | A skill file must be named `SKILL.md` in a folder directly under `.agents/skills/`; the folder name carries the team and the product. | Team |
 | D8 | 2026-12-10 | The skill must work in Claude in VS Code and in the Claude desktop app. | Team requirement; reason not recorded. What it means for the skill: [Specification](../SitRep/Specification.md#where-the-skill-has-to-run). | Team |
 | D7 | 2026-12-10 | For a workspace that has the hackathon repository as a subfolder, link the skills in the parent folder: `.claude/skills` there points to the repository's `.agents/skills`. This is used in place of running `setup.sh` inside the repository. | Team choice; reason not recorded. | Team |
 | D6 | 2026-12-10 | Work on the branch `TeamB4` from now on, not on `main`. | Team choice; reason not recorded. | Team |
@@ -25,7 +27,7 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 | P5 | 2026-12-10 | Report recent trends by **reporting date** and by **alert date**, and mark the last 7 days of any onset-date curve as incomplete. | Onset-date counts for recent days are incomplete and look like a decline. | [Analytical Pitfalls](../Data/Analytical-Pitfalls.md) |
 | P4 | 2026-12-10 | De-duplicate the line list with the staged rule on [Data Quality](../Data/Data-Quality.md) before computing anything. | It gives 51,672 records against the brief's 51,673. Exact-row de-duplication leaves about 800 duplicates in. | All indicators |
 | P3 | 2026-12-10 | Weeks are ISO weeks, Monday to Sunday. The extract covers ISO week 10 (from 2 March) to the first two days of week 18. | Standard for epidemiological reporting; the data starts on a Monday. | [Indicator Catalogue](../SitRep/Indicator-Catalogue.md) |
-| P2 | 2026-12-10 | Skill name: `sitrep`. The team has since asked for `skill-sitrep.md` in a subfolder `TeamB4`; what is possible is in open question T11. | Short, and it is the word a user would type. | [Skill Design](../Skill/Skill-Design.md) |
+| P2 | 2026-12-10 | Skill name: `sitrep`. **Superseded by D9** (`teamb4-sitrep`). | Short, and it is the word a user would type. | [Skill Design](../Skill/Skill-Design.md) |
 | P1 | 2026-12-10 | Wiki follows Azure DevOps wiki conventions: hyphenated file names, `.order` files, parent page plus same-named folder. | "DevOps style" was the request; these conventions also render acceptably elsewhere. | [Wiki Guide](../Wiki-Guide.md) |
 
 ## How to add an entry
