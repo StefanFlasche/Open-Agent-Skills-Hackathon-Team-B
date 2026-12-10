@@ -56,6 +56,41 @@ Ensembles of models are generally better calibrated than any single model,
 but a mixture interval is wider and multimodal when models disagree. Show
 the components.
 
+## Quantitative bias analysis
+
+Random-error intervals assume no systematic error. For observational
+associations add:
+- **Unmeasured confounding**: E-value (`bias_analysis.R evalue`): the
+  minimum strength of association, on the risk-ratio scale, that an
+  unmeasured confounder would need with both exposure and outcome to
+  explain the estimate away. Compare it with the strongest measured
+  confounders. Negative control outcomes (an outcome the exposure cannot
+  affect) detect residual confounding empirically.
+- **Misclassification** of exposure or outcome (`bias_analysis.R
+  misclass`): draw sensitivity and specificity from distributions informed
+  by validation data, correct the 2x2 table, add random error, and report
+  the bias-adjusted interval next to the conventional one. Differential
+  misclassification (different accuracy in cases and non-cases) can bias
+  away from the null.
+- **Selection bias**: scenario analysis with assumed selection
+  probabilities by exposure and outcome; bias factor = (S_a S_d)/(S_b S_c).
+- Prevalence with an imperfect test (Rogan-Gladen):
+  p_true = (p_obs + Sp − 1) / (Se + Sp − 1), with Se and Sp drawn from their
+  distributions.
+
+## Typical sensitivity analyses by analysis type
+See also `analysis_types.md`.
+- Descriptive: case definition; with and without suspected cases;
+  denominators; deduplication rule.
+- Regression: covariate sets; complete case vs imputed; functional form;
+  exposure windows; excluding influential observations; by stratum.
+- Severity: follow-up cut-offs; delay families; restricting to complete
+  follow-up.
+- Forecasts: model structures; horizon; with and without depletion and
+  interventions.
+- Interventions: effect start dates; comparison groups; placebo dates.
+- Decision models: PSA; discounting; horizon; perspective.
+
 ## Typical sensitivity analyses in outbreak work
 - Generation interval: alternative family; literature value instead of
   fitted; mean ± 1 day.

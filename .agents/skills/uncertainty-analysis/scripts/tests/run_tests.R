@@ -127,5 +127,37 @@ check("combine needs two models", r$status != 0)
 r <- rs("combine_models.R", c("--draws", paste(a, b, sep = ","), "--col", "R", "--weights", "1,-1"))
 check("negative weights rejected", r$status != 0)
 
+## 7. bias analysis
+r <- rs("bias_analysis.R", c("evalue", "--estimate", "3.9", "--lo", "1.8", "--hi", "8.7", "--type", "RR"))
+check("E-value matches published example (7.26, CI 3.00)", r$status == 0 && grepl("estimate: 7.26", r$out) && grepl("closest to 1: 3.00", r$out))
+r <- rs("bias_analysis.R", c("evalue", "--estimate", "0.8", "--lo", "0.6", "--hi", "1.1", "--type", "RR"))
+check("E-value 1 when CI includes null", grepl("closest to 1: 1.00", r$out))
+r <- rs("bias_analysis.R", c("evalue", "--estimate", "-1"))
+check("negative ratio rejected", r$status != 0)
+r <- rs("bias_analysis.R", c("misclass", "--a", "200", "--b", "100", "--c", "300", "--d", "400", "--se", "1", "--sp", "1",
+                             "--n", "500", "--out", file.path(tmp, "mc.csv")))
+mc <- read.csv(file.path(tmp, "mc.csv"))
+check("perfect classification leaves OR unchanged", abs(mc$median[2] - (200 * 400) / (100 * 300)) < 1e-6)
+# simulate true table, misclassify exposure non-differentially, then correct
+tru <- c(a = 400, b = 600, c = 200, d = 800); Se <- 0.8; Sp <- 0.9
+obs <- c(a = Se * 400 + (1 - Sp) * 600, b = (1 - Se) * 400 + Sp * 600, c = Se * 200 + (1 - Sp) * 800, d = (1 - Se) * 200 + Sp * 800)
+r <- rs("bias_analysis.R", c("misclass", "--a", obs[["a"]], "--b", obs[["b"]], "--c", obs[["c"]], "--d", obs[["d"]],
+                             "--se", "0.8", "--sp", "0.9", "--n", "500", "--out", file.path(tmp, "mc2.csv")))
+mc2 <- read.csv(file.path(tmp, "mc2.csv"))
+check("misclassification correction recovers the true OR", abs(mc2$median[2] - (400 * 800) / (600 * 200)) < 1e-6)
+r <- rs("bias_analysis.R", c("misclass", "--a", "5", "--b", "100", "--c", "300", "--d", "40", "--se", "beta,2,20", "--sp", "uniform,0.1,0.3"))
+check("impossible bias parameters reported", r$status != 0 || grepl("impossible", r$out))
+r <- rs("bias_analysis.R", c("misclass", "--a", "5", "--b", "10", "--c", "30", "--d", "40", "--se", "gauss,1,2", "--sp", "1"))
+check("unknown distribution rejected", r$status != 0 && grepl("unknown distribution", r$out))
+
+## 8. Rubin's rules
+mi <- data.frame(imputation = 1:5, estimate = c(1, 1.2, 0.8, 1.1, 0.9), se = 0.2)
+r <- rs("pool_imputations.R", c("--input", wcsv(mi, "mi.csv"), "--out", file.path(tmp, "pooled.csv")))
+pl <- read.csv(file.path(tmp, "pooled.csv"))
+Tv <- 0.04 + 1.2 * var(mi$estimate)
+check("Rubin's rules pooled variance", r$status == 0 && abs(pl$estimate - 1) < 1e-9 && abs(pl$se - sqrt(Tv)) < 1e-9)
+r <- rs("pool_imputations.R", c("--input", wcsv(mi[1, ], "mi1.csv")))
+check("single imputation rejected", r$status != 0 && grepl("at least 2", r$out))
+
 cat(sprintf("\n%d passed, %d failed\n", pass, failn))
 quit(status = if (failn) 1 else 0)

@@ -6,6 +6,13 @@
 #   rt            week-on-week ratio of cases -> growth rate -> R bracket
 #   cfr           naive, resolved-case and mature-cohort CFR, with bounds
 #   before-after  growth rate before vs after an intervention (with lag)
+#   proportion    raw proportion (overall, by stratum) vs a model or weighted
+#                 estimate: a standardised or adjusted proportion is a weighted
+#                 average of stratum proportions, so it must lie in their range
+#   association   crude 2x2 and Mantel-Haenszel OR/RR vs an adjusted model
+#                 estimate: direction and size, and how much the strata move it
+#   projection    naive envelope for a projection: flat at the last complete
+#                 week vs continued growth at the last weekly ratio
 #
 # Usage:
 #   Rscript crude_checks.R rt --input cases.csv --date-col date_onset \
@@ -17,6 +24,17 @@
 #       --death-values Died --recovered-values Recovered \
 #       [--date-col date_onset --min-followup 21 --end-date YYYY-MM-DD] \
 #       [--compare-value 0.031] --out-dir review/crude
+#   Rscript crude_checks.R proportion --input data.csv --outcome-col result \
+#       --positive-values positive [--by age_group] [--weight-col w] \
+#       [--compare-value 0.12] --out-dir review/crude
+#   Rscript crude_checks.R association --input data.csv --exposure-col vacc \
+#       --exposed-values vaccinated --outcome-col case --positive-values TRUE \
+#       [--strata age_group] [--measure OR|RR] [--compare-value 0.45 \
+#        --compare-lo 0.3 --compare-hi 0.7] --out-dir review/crude
+#   Rscript crude_checks.R projection --input cases.csv --date-col date_onset \
+#       [--count-col n] [--exclude-last 7] [--horizon-weeks 4] \
+#       [--compare projection.csv --compare-col median --compare-date-col date] \
+#       --out-dir review/crude
 #   Rscript crude_checks.R before-after --input cases.csv --date-col date_onset \
 #       --intervention-date YYYY-MM-DD --lag 3 [--window 14] [--gi-mean 2.8] \
 #       [--exclude-last 7] [--compare-value -0.4] --out-dir review/crude
@@ -28,7 +46,7 @@ get_script_dir <- function() {
 source(file.path(get_script_dir(), "review_lib.R"))
 
 args <- commandArgs(TRUE)
-cmds <- c("rt", "cfr", "before-after")
+cmds <- c("rt", "cfr", "before-after", "proportion", "association", "projection")
 if (!length(args) || !args[1] %in% cmds) fail("first argument must be one of: ", paste(cmds, collapse = ", "))
 cmd <- args[1]
 opts <- parse_args(args[-1], list(input = "", `date-col` = "", `count-col` = "",
@@ -36,6 +54,8 @@ opts <- parse_args(args[-1], list(input = "", `date-col` = "", `count-col` = "",
   `compare-col` = "median", `compare-date-col` = "date", `compare-filter` = "",
   `compare-value` = "", `outcome-col` = "", `death-values` = "", `recovered-values` = "",
   `min-followup` = "", `intervention-date` = "", lag = "0", window = "14",
+  `positive-values` = "", by = "", `weight-col` = "", `exposure-col` = "", `exposed-values` = "",
+  strata = "", measure = "OR", `compare-lo` = "", `compare-hi` = "", `horizon-weeks` = "4",
   `out-dir` = "crude_checks"))
 num <- function(x, what, lo = -Inf) {
   v <- suppressWarnings(as.numeric(x))
@@ -230,4 +250,151 @@ if (cmd == "before-after") {
                 if (same) "qualitatively consistent" else "NOT consistent"))
     if (!same) message("WARNING: model effect and crude before-after change disagree in direction")
   }
+}
+
+values_of <- function(x) trimws(strsplit(x, ",")[[1]])
+wilson <- function(k, n) {
+  if (n <= 0) return(c(NA, NA))
+  z <- 1.96; p <- k / n; den <- 1 + z^2 / n
+  ctr <- (p + z^2 / (2 * n)) / den; h <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / den
+  c(max(0, ctr - h), min(1, ctr + h))
+}
+
+if (cmd == "proportion") {
+  if (opts$`outcome-col` == "" || opts$`positive-values` == "") fail("--outcome-col and --positive-values are required")
+  need_cols(d, opts$`outcome-col`, "input")
+  y <- trimws(as.character(d[[opts$`outcome-col`]]))
+  keep <- !is.na(y) & y != "" & y != "NA"
+  if (sum(!keep)) message("NOTE: ", sum(!keep), " rows with missing outcome excluded from the denominator")
+  pos <- y %in% values_of(opts$`positive-values`)
+  if (!any(pos[keep])) message("NOTE: no rows match --positive-values; values seen: ", paste(head(unique(y), 10), collapse = ", "))
+  w <- if (opts$`weight-col` != "") { need_cols(d, opts$`weight-col`, "input"); as.numeric(d[[opts$`weight-col`]]) } else rep(1, nrow(d))
+  if (any(!is.finite(w[keep]) | w[keep] < 0)) fail("--weight-col must be non-negative numbers")
+  grp <- if (opts$by != "") { need_cols(d, opts$by, "input"); as.character(d[[opts$by]]) } else rep("all", nrow(d))
+  one <- function(sel, label) {
+    k <- sum(pos[sel]); n <- sum(sel)
+    ww <- w[sel]; pw <- if (sum(ww) > 0) sum(ww * pos[sel]) / sum(ww) else NA
+    neff <- if (sum(ww^2) > 0) sum(ww)^2 / sum(ww^2) else 0
+    ci <- wilson(pw * neff, neff)
+    data.frame(stratum = label, n = n, positive = k, proportion = pw, lo = ci[1], hi = ci[2],
+               effective_n = neff)
+  }
+  rows <- list(one(keep, "ALL"))
+  if (opts$by != "") for (g in sort(unique(grp[keep]))) rows[[length(rows) + 1]] <- one(keep & grp == g, g)
+  res <- do.call(rbind, rows)
+  write.csv(res, file.path(opts$`out-dir`, "crude_proportion.csv"), row.names = FALSE)
+  cat(if (opts$`weight-col` != "") "Weighted" else "Raw", "proportion with 95% Wilson interval",
+      if (opts$`weight-col` != "") "(Kish effective n)", "\n")
+  print(res, digits = 3, row.names = FALSE)
+  if (opts$`compare-value` != "") {
+    v <- num(opts$`compare-value`, "compare-value")
+    inall <- v >= res$lo[1] && v <= res$hi[1]
+    cat(sprintf("Model estimate %.3g is %s the crude overall interval.\n", v, if (inall) "WITHIN" else "OUTSIDE"))
+    if (opts$by != "") {
+      st <- res[-1, ]; st <- st[st$n >= 10, ]
+      if (nrow(st)) {
+        inr <- v >= min(st$lo) && v <= max(st$hi)
+        cat(sprintf("Stratum proportions (n >= 10) range %.3g-%.3g (lowest lower limit %.3g, highest upper limit %.3g): an adjusted or standardised estimate must lie in this range; it %s.\n",
+                    min(st$proportion), max(st$proportion), min(st$lo), max(st$hi), if (inr) "DOES" else "DOES NOT"))
+        if (!inr) message("WARNING: model estimate outside the range of every stratum; check weights, model or extrapolation")
+      }
+    }
+    if (!inall) message("NOTE: outside the crude interval; this is expected if the model adjusts or reweights, but the review must say why")
+  }
+}
+
+if (cmd == "association") {
+  for (k in c("exposure-col", "exposed-values", "outcome-col", "positive-values"))
+    if (opts[[k]] == "") fail("--", k, " is required")
+  need_cols(d, c(opts$`exposure-col`, opts$`outcome-col`), "input")
+  ex <- trimws(as.character(d[[opts$`exposure-col`]])); oc <- trimws(as.character(d[[opts$`outcome-col`]]))
+  ok <- !is.na(ex) & ex != "" & ex != "NA" & !is.na(oc) & oc != "" & oc != "NA"
+  if (sum(!ok)) message("NOTE: ", sum(!ok), " rows with missing exposure or outcome excluded")
+  E <- ex %in% values_of(opts$`exposed-values`); Y <- oc %in% values_of(opts$`positive-values`)
+  st <- if (opts$strata != "") { need_cols(d, opts$strata, "input"); as.character(d[[opts$strata]]) } else rep("all", nrow(d))
+  ok <- ok & !is.na(st)
+  measure <- toupper(opts$measure); if (!measure %in% c("OR", "RR")) fail("--measure must be OR or RR")
+  tab <- function(sel) c(a = sum(E & Y & sel), b = sum(!E & Y & sel), c = sum(E & !Y & sel), d = sum(!E & !Y & sel))
+  t0 <- tab(ok)
+  if (any(c(t0["a"] + t0["c"], t0["b"] + t0["d"]) == 0)) fail("everyone is exposed or everyone is unexposed")
+  crude_est <- function(t) {
+    t <- t + if (any(t == 0)) 0.5 else 0
+    if (measure == "OR") { e <- t[["a"]] * t[["d"]] / (t[["b"]] * t[["c"]]); se <- sqrt(sum(1 / t)) }
+    else { e <- (t[["a"]] / (t[["a"]] + t[["c"]])) / (t[["b"]] / (t[["b"]] + t[["d"]]))
+           se <- sqrt(1 / t[["a"]] - 1 / (t[["a"]] + t[["c"]]) + 1 / t[["b"]] - 1 / (t[["b"]] + t[["d"]])) }
+    c(e, exp(log(e) - 1.96 * se), exp(log(e) + 1.96 * se))
+  }
+  rows <- list(data.frame(stratum = "CRUDE", t(t0), t(setNames(crude_est(t0), c("est", "lo", "hi")))))
+  strata <- sort(unique(st[ok]))
+  if (opts$strata != "") for (g in strata) { tg <- tab(ok & st == g)
+    rows[[length(rows) + 1]] <- data.frame(stratum = g, t(tg), t(setNames(crude_est(tg), c("est", "lo", "hi")))) }
+  # Mantel-Haenszel
+  TT <- sapply(strata, function(g) tab(ok & st == g)); TT <- matrix(TT, nrow = 4, dimnames = list(c("a", "b", "c", "d"), strata))
+  n <- colSums(TT); TT <- TT[, n > 1, drop = FALSE]; n <- n[n > 1]
+  a <- TT["a", ]; b <- TT["b", ]; c1 <- TT["c", ]; dd <- TT["d", ]
+  if (measure == "OR") {
+    R <- a * dd / n; S <- b * c1 / n; P <- (a + dd) / n; Q <- (b + c1) / n
+    mh <- sum(R) / sum(S)
+    v <- sum(P * R) / (2 * sum(R)^2) + sum(P * S + Q * R) / (2 * sum(R) * sum(S)) + sum(Q * S) / (2 * sum(S)^2)
+  } else {
+    N1 <- a + c1; N0 <- b + dd
+    mh <- sum(a * N0 / n) / sum(b * N1 / n)
+    v <- sum((N1 * N0 * (a + b) - a * b * n) / n^2) / (sum(a * N0 / n) * sum(b * N1 / n))
+  }
+  if (opts$strata != "") rows[[length(rows) + 1]] <- data.frame(stratum = "MANTEL-HAENSZEL", a = NA, b = NA, c = NA, d = NA,
+    est = mh, lo = exp(log(mh) - 1.96 * sqrt(v)), hi = exp(log(mh) + 1.96 * sqrt(v)))
+  res <- do.call(rbind, rows); rownames(res) <- NULL
+  write.csv(res, file.path(opts$`out-dir`, "crude_association.csv"), row.names = FALSE)
+  cat(sprintf("%s for exposure %s on outcome %s (a = exposed with outcome, b = unexposed with outcome, c/d = without)\n",
+              measure, opts$`exposure-col`, opts$`outcome-col`))
+  print(res, digits = 3, row.names = FALSE)
+  ref <- res[nrow(res), ]
+  if (opts$strata != "") {
+    shift <- abs(log(mh) - log(res$est[1]))
+    cat(sprintf("Stratifying by %s moves the %s from %.3g to %.3g (%.0f%%)%s\n", opts$strata, measure, res$est[1], mh,
+                100 * (exp(shift) - 1), if (shift > log(1.1)) ": confounding by this variable matters" else ""))
+  }
+  if (opts$`compare-value` != "") {
+    v0 <- num(opts$`compare-value`, "compare-value")
+    if (v0 <= 0) fail("--compare-value must be a ratio > 0")
+    same_dir <- sign(log(v0)) == sign(log(ref$est)) || abs(log(ref$est)) < 0.05
+    within <- v0 >= ref$lo && v0 <= ref$hi
+    overlap <- if (opts$`compare-lo` != "" && opts$`compare-hi` != "")
+      num(opts$`compare-lo`, "compare-lo") <= ref$hi && num(opts$`compare-hi`, "compare-hi") >= ref$lo else NA
+    verdict <- if (within) "within the crude/stratified interval" else if (same_dir) "same direction, different size" else "OPPOSITE direction"
+    cat(sprintf("Model estimate %.3g vs %s %.3g (%.3g-%.3g): %s%s\n", v0, ref$stratum, ref$est, ref$lo, ref$hi, verdict,
+                if (isTRUE(overlap)) "; intervals overlap" else if (identical(overlap, FALSE)) "; intervals do NOT overlap" else ""))
+    if (!same_dir) message("WARNING: the adjusted model reverses the direction of the crude association; explain (strong confounding, effect modification, error) before reporting")
+    else if (!within) message("NOTE: adjustment changes the size of the association beyond the crude interval; the review must name the covariates responsible")
+  }
+}
+
+if (cmd == "projection") {
+  excl <- num(opts$`exclude-last`, "exclude-last", 0); H <- num(opts$`horizon-weeks`, "horizon-weeks", 1)
+  x <- daily_counts(d); days <- as.Date(names(x))
+  last <- (if (opts$`end-date` != "") as.Date(opts$`end-date`) else max(days)) - excl
+  w2 <- sum(x[days > last - 7 & days <= last]); w1 <- sum(x[days > last - 14 & days <= last - 7])
+  if (w1 + w2 == 0) fail("no cases in the last two complete weeks")
+  ratio <- ratio_ci(w2, w1)
+  wk_end <- last + 7 * seq_len(H)
+  env <- data.frame(week_ending = wk_end, flat = w2, growth = w2 * ratio[1]^seq_len(H),
+                    growth_lo = w2 * ratio[2]^seq_len(H), growth_hi = w2 * ratio[3]^seq_len(H))
+  cat(sprintf("Last complete week (to %s): %g cases; week before: %g; ratio %.2f (%.2f-%.2f)\n", last, w2, w1, ratio[1], ratio[2], ratio[3]))
+  cat("Naive envelope: flat at the last week, or growth continuing at the last weekly ratio.\n")
+  if (opts$compare != "") {
+    cmp <- read_csv_checked(opts$compare, "comparison")
+    need_cols(cmp, c(opts$`compare-date-col`, opts$`compare-col`), "comparison file")
+    cd <- parse_dates(cmp[[opts$`compare-date-col`]], opts$`compare-date-col`)
+    cv <- suppressWarnings(as.numeric(cmp[[opts$`compare-col`]]))
+    env$model <- vapply(wk_end, function(e) { s <- cd > e - 7 & cd <= e & is.finite(cv); if (sum(s) == 7) sum(cv[s]) else NA_real_ }, numeric(1))
+    lo <- pmin(env$flat, env$growth_lo); hi <- pmax(env$flat, env$growth_hi)
+    env$agreement <- ifelse(is.na(env$model), "no complete model week",
+      ifelse(env$model >= lo & env$model <= hi, "within naive envelope",
+      ifelse(env$model > hi, "ABOVE: model projects acceleration", "BELOW: model projects slowing beyond flat")))
+  }
+  write.csv(env, file.path(opts$`out-dir`, "crude_projection.csv"), row.names = FALSE)
+  print(env, digits = 4, row.names = FALSE)
+  if ("agreement" %in% names(env) && any(grepl("ABOVE|BELOW", env$agreement)))
+    message("NOTE: the model leaves the naive envelope; the review must name the mechanism (change in R, depletion of susceptibles, intervention, seasonality) and show it is supported by data")
+  cat("Caveat: the envelope assumes nothing changes; it checks the model does not do something unexplained, not that it is right.\n")
 }

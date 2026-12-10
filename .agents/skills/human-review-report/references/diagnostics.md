@@ -49,6 +49,39 @@ others do not apply (for example "closed-form posterior, no MCMC").
 - Compare fits of alternative distributions or models by AIC/LOO where they
   are nested or comparable; differences < 2 (AIC) mean no preference.
 
+## Regression and statistical models
+
+| Check | How | Concern if |
+|---|---|---|
+| Residuals vs fitted and vs each covariate | plots; deviance or quantile residuals for GLMs | pattern → wrong functional form or link |
+| Overdispersion (Poisson/binomial) | Pearson χ² / df | ≫ 1 → quasi-likelihood, negative binomial, or robust SE |
+| Influential observations | Cook's distance, dfbeta; refit without the top few | conclusion changes when 1-2 records removed |
+| Collinearity | variance inflation factor | VIF > 5-10 → unstable coefficients; report combined effects |
+| Separation / sparse cells | huge coefficients or SE, zero cells | use penalised (Firth) or exact methods |
+| Proportional hazards (Cox) | Schoenfeld residuals, log-log plots | time-varying effect |
+| Clustering | intra-cluster correlation; compare model-based and robust SE | robust SE much larger → dependence ignored |
+| Events per variable | outcome events / parameters | < 10 → overfitting |
+| Missing data pattern | share missing per variable; compare complete vs incomplete | missingness related to outcome |
+
+## Prediction and classification models
+- Calibration: observed vs predicted by decile, calibration slope
+  (≈ 1) and intercept (≈ 0).
+- Discrimination: C-statistic / AUC with interval.
+- Validation: cross-validation or a held-out period; optimism-corrected
+  performance; never report only apparent (training) performance.
+
+## Forecasts
+- Past performance: coverage of 50% and 95% intervals (close to nominal),
+  weighted interval score against a naive baseline (persistence, constant
+  growth); bias (mostly over or under).
+- Sharpness vs calibration: narrow intervals that miss are worse than wide
+  ones that cover.
+
+## Descriptive outputs
+- Reconciliation: totals across tables agree; numbers in text match tables.
+- Denominators stated and plausible; small cells flagged or suppressed.
+- No convergence diagnostics apply; say so.
+
 ## Method validation
 
 - Simulation recovery: coverage of the 95% interval and bias when the method
