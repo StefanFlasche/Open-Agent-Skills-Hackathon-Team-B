@@ -7,11 +7,10 @@ description: Reads an outbreak scenario briefing, extracts the requirements for 
 
 ## Inputs
 - Required: the briefing, a markdown or text file describing the situation,
-  the data and the tasks. In this repository: the "Scenario briefing"
-  section of `README.md`, unless the user names another file.
-- Required: the data workbook the briefing points to, for its
-  `data_dictionary` sheet (sheet, column, description). Use the file the
-  briefing says your domain may use.
+  the data and the tasks (supplied by the user or workspace, e.g. `README.md`).
+- Required: the data workbook (`.xlsx`) the briefing points to, for its
+  `data_dictionary` sheet (or its sheet header rows if no `data_dictionary`
+  sheet is present). Use the file the briefing says your domain may use.
 - Optional: a domain or task to restrict the aims to. Without one, cover
   every domain in the briefing's task list.
 
@@ -62,10 +61,9 @@ unless the briefing contradicts itself.
    `references/aims_schema.md`.
 6. **Run the Z3 check** from the project root:
    ```
-   python .agents/skills/picot-aims/scripts/check_aims.py --aims outputs/01_aims/aims.json --briefing README.md --workbook <workbook> --outdir outputs/01_aims
+   python .agents/skills/picot-aims/scripts/check_aims.py --aims outputs/01_aims/aims.json --briefing <briefing> --workbook <workbook> --outdir outputs/01_aims
    ```
-   (`<workbook>` is the data file from Inputs; any workbook with the same
-   `data_dictionary` sheet will do.)
+   (`<briefing>` and `<workbook>` are the files from Inputs.)
    - PASS (exit 0): the script has written `outputs/01_aims/formalized_aim.md`,
      `aims.smt2` and `z3_report.json`. Go to step 7.
    - FAIL (exit 1): it lists every broken rule. Fix `aims.json` where it

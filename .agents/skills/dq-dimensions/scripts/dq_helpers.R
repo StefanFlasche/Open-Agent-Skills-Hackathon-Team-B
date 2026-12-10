@@ -148,7 +148,7 @@ dq_not_in <- function(x, allowed, normalise = TRUE, synonyms = NULL) {
   list(rows = bad, examples = ex)
 }
 
-# Pairs of values (e.g. ward and its health zone) not found together in a reference
+# Pairs of values (e.g. an area and its parent region) not found together in a reference
 # list of pairs written "a|b".
 dq_pair_lookup <- function(x, y, ref_pairs) {
   ok <- !.blank(x) & !.blank(y)
@@ -219,7 +219,7 @@ dq_dup_key <- function(df, key, normalise = TRUE) {
        " of them with conflicting values in other columns"), value_free = TRUE)
 }
 
-# Candidate near-duplicates: rows in the same block (e.g. same ward and onset
+# Candidate near-duplicates: rows in the same block (e.g. same region and event
 # date) whose names are similar (>= threshold, edit-distance similarity that
 # counts swapped letters as one edit) and that agree on every other column
 # where both have a value. Flags pairs only; decides nothing.

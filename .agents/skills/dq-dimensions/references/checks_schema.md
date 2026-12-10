@@ -12,48 +12,49 @@ proves it complete and consistent.
     "data_end": "YYYY-MM-DD      last day the data covers"
   },
   "columns": [
-    {"sheet": "linelist", "column": "age", "kind": "number"},
-    {"sheet": "linelist", "column": "case_name", "kind": "name"}
+    {"sheet": "<sheet_name>", "column": "<numeric_col>", "kind": "number"},
+    {"sheet": "<sheet_name>", "column": "<name_col>", "kind": "name"}
   ],
   "checks": [
     {
       "id": "C001",
       "dimension": "D02",
-      "sheet": "linelist",
-      "columns": ["sex"],
+      "sheet": "<sheet_name>",
+      "columns": ["<category_col>"],
       "rule": "One spelling per label",
       "severity": "high",
       "helper": "dq_variants",
-      "args": {"x": {"col": "sex"}, "synonyms": {"female": ["f", "woman"], "male": ["m", "man"]}},
+      "args": {"x": {"col": "<category_col>"}, "synonyms": {"label_a": ["a", "lbl_a"], "label_b": ["b", "lbl_b"]}},
       "question": "optional: what a person must decide if the problem is present"
     },
     {
-      "id": "C002", "dimension": "D04", "sheet": "linelist", "columns": [],
+      "id": "C002", "dimension": "D04", "sheet": "<sheet_name>", "columns": [],
       "rule": "Cell is blank or a placeholder", "severity": "medium",
       "helper": "dq_missing", "args": {"x": {"col": "$column"}},
       "for_each": "all"
     },
     {
-      "id": "C003", "dimension": "D11", "sheet": "linelist", "columns": ["date_onset"],
-      "rule": "Earliest confirmed onset is the briefing's date", "severity": "medium",
-      "helper": "custom", "function": "earliest_confirmed_onset"
+      "id": "C003", "dimension": "D11", "sheet": "<sheet_name>", "columns": ["<date_col>"],
+      "rule": "Earliest recorded event matches the briefing date", "severity": "medium",
+      "helper": "custom", "function": "earliest_event_date"
     }
   ],
   "not_applicable": [
-    {"dimension": "D09", "sheet": "facilities", "column": "longitude", "reason": "why"},
-    {"dimension": "D06", "sheet": "population", "column": null, "reason": "why (sheet level)"}
+    {"dimension": "D09", "sheet": "<ref_sheet>", "column": "<coord_col>", "reason": "why"},
+    {"dimension": "D06", "sheet": "<summary_sheet>", "column": null, "reason": "why (sheet level)"}
   ]
 }
 ```
 
 ## Fields
 
-- `columns`: every column of the data dictionary, once, with its kind
+- `columns`: every column of the workbook's data dictionary (or of every data
+  sheet if no `data_dictionary` sheet exists), once, with its kind
   (`references/dimensions.md`). Add `"identifying": true` to any other column
   that identifies a person.
-- `checks[].for_each`: a list of columns, or `"all"` for every dictionary
-  column of the sheet. The check runs once per column, `{"col": "$column"}`
-  standing for it; findings are named `C002:age`, `C002:sex`, ...
+- `checks[].for_each`: a list of columns, or `"all"` for every column of the
+  sheet. The check runs once per column, `{"col": "$column"}`
+  standing for it; findings are named `C002:<col1>`, `C002:<col2>`, ...
 - `checks[].args`: arguments of the helper. References to data are written
   as described at the top of `scripts/dq_run.R` (`col`, `cols`, `sheet_df`,
   `ref`, `geojson`, `dictionary_columns`, `wb`, `count_rows`, `count_where`,

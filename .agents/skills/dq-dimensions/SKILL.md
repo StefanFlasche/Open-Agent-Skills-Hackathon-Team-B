@@ -6,14 +6,14 @@ description: Before any data cleaning, lists every way an outbreak dataset could
 # Data-quality dimensions: what could be wrong, and is it?
 
 ## Inputs
-- Required: the data workbook, with a `data_dictionary` sheet (sheet,
-  column, description). In this repository Domain 1 uses
-  `data-scenario-B/raw/outbreak_data_2026-04-29.xlsx`.
-- Required: the briefing (here the "Scenario briefing" in `README.md`), for
-  the study dates and the figures the data should match.
+- Required: the raw data workbook (`.xlsx`) supplied by the user or briefing,
+  with a `data_dictionary` sheet (`sheet`, `column`, `description`) or sheet
+  header rows when no `data_dictionary` sheet is present.
+- Required: the scenario briefing (markdown or text file supplied by the user
+  or workspace), for the study dates and any figures the data should match.
 - Optional: `outputs/01_aims/aims.json` from the `picot-aims` skill. If it
   exists, take `study_start`, `data_end` and every `validation_target` from it.
-- Optional: map files the data refers to (`*.geojson`), as reference lists.
+- Optional: reference or boundary files the data refers to (e.g. `*.geojson`).
 
 ## Tools and resources
 - R with readxl, stringdist and jsonlite: `install.packages(c("readxl", "stringdist", "jsonlite"))`.
@@ -56,8 +56,8 @@ while exploring: refer to rows by Excel row number.
      translation). Where it is not ("alive" = recovered?), still list it,
      and add a `question` for a person to settle.
    - Cross-sheet (D08): every column that names something listed elsewhere
-     (wards, hospitals, people) is looked up there; every total that should
-     match another sheet is compared.
+     (geographic units, facilities, people, codes) is looked up there; every
+     total that should match another sheet is compared.
    - D11: one `dq_total` check per figure from step 1.
    - Where a dimension does not apply, add it to `not_applicable` with a reason.
    - For a check no helper covers, write a function in
