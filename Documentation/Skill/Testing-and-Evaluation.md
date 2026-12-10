@@ -7,26 +7,32 @@ How we test the skill with the hackathon's `ai-hackathon-testing` harness, and h
 ## Before anything else
 
 > [!IMPORTANT]
-> **Run the no-skill baseline before creating `.agents/skills/sitrep/`.** The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
+> **Run the no-skill baseline before creating `.agents/skills/teamb4-sitrep/`.** The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
 
 Also do these once:
 
-- Run `sh setup.sh` in the hackathon repository so `.claude/skills` points at `.agents/skills`.
+- Link the skills folder so Claude Code can see the skills. There are two ways, and you need exactly one:
+  - **The repository is your workspace** (what the hackathon README assumes): run `sh setup.sh` in it. It creates `.claude/skills` pointing at `.agents/skills`.
+  - **The repository is a subfolder of your workspace** (decision D7): in the parent folder, `.claude/skills` is a link to `Open-Agent-Skills-Hackathon-Team-B/.agents/skills`. This was set up on 10 December 2026 and both bundled skills appeared in the session.
+  - Doing both may list every skill twice, which would confuse the harness's check that exactly one skill was triggered. Not tested.
 - Agree the skill name. It fixes the run folders and branch names.
 
 ## How the harness works
+
+> [!NOTE]
+> The harness records "the repository you were started in" as its root. Starting a session from a parent folder, with the repository as a subfolder (D7), has not been tried with the harness. If a run goes wrong there, start the test chat with the repository itself as the working folder.
 
 Each test is run in its own git worktree: a full, separate checkout of the repository on its own branch, created from the **last commit**.
 
 | Mode | Triggered by | Folder | Branch |
 |---|---|---|---|
-| No-skill baseline | A prompt that asks for a "no-skill baseline" and names the skill | `runs/sitrep/baseline/` | `sitrep/baseline` |
-| Skill test | Any other request to use the testing skill | `runs/sitrep/v01/`, `v02/`, ... | `sitrep/v01`, ... |
+| No-skill baseline | A prompt that asks for a "no-skill baseline" and names the skill | `runs/teamb4-sitrep/baseline/` | `teamb4-sitrep/baseline` |
+| Skill test | Any other request to use the testing skill | `runs/teamb4-sitrep/v01/`, `v02/`, ... | `teamb4-sitrep/v01`, ... |
 
 What follows from that:
 
 - **Runs start clean.** Uncommitted files in the main checkout are ignored, apart from the skill itself.
-- **The skill is snapshotted.** The current `.agents/skills/sitrep/` is copied into the run and committed there, so each version folder records exactly the skill that produced it.
+- **The skill is snapshotted.** The current `.agents/skills/teamb4-sitrep/` is copied into the run and committed there, so each version folder records exactly the skill that produced it.
 - **The data is the committed data.** The agent reads `data-scenario-B/` from the checkout.
 - **Everything committed is in the run.** That now includes this wiki, in `Documentation/`. See the next section.
 - **Outputs are committed on the run's branch** and stay on your computer. `runs/` is git-ignored.
@@ -47,7 +53,8 @@ What a run can now read:
 | [Epi Snapshot](../Data/Epi-Snapshot.md), [Indicator Catalogue](../SitRep/Indicator-Catalogue.md) | The reference values we score against |
 | [Data Quality](../Data/Data-Quality.md), `_tools/profile_data.py`, `_tools/profile_output.txt` | The de-duplication method and every figure it produces |
 | [Analytical Pitfalls](../Data/Analytical-Pitfalls.md) | The mistakes we expect a baseline to make |
-| [Report Structure](../SitRep/Report-Structure.md), [Skill Design](Skill-Design.md) | The report we are trying to get |
+| [Specification](../SitRep/Specification.md), [Report Structure](../SitRep/Report-Structure.md), [Skill Design](Skill-Design.md) | The report we are trying to get, down to its format and layout |
+| `_prototype/sitrep/` (added 10 December 2026) | Working scripts that compute every indicator and build the HTML report, and a finished report. An agent that finds these can simply run them. |
 
 Why it matters:
 
@@ -77,7 +84,7 @@ Proposed. Use the **same task wording** for the baseline and every version, so r
 **Baseline** (run first, once):
 
 ```text
-Write a situation report on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B. Use this as a no-skill baseline for the skill "sitrep".
+Write a situation report on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B. Use this as a no-skill baseline for the skill "teamb4-sitrep".
 ```
 
 **Skill test** (new chat each time):
@@ -104,6 +111,10 @@ Draft. Each can be checked from the outputs alone. The reference values are on t
 | 6 | No unsupported claims | Look for vaccine effectiveness, reproduction numbers, projections | None, unless sourced from a supplied model output |
 | 7 | Usable by a decision-maker | Read only the first page | Cut-off stated; key messages clear; under a minute to read |
 | 8 | Reproducible | Rerun the scripts in the run folder | Same numbers |
+
+These criteria judge the content. Checks on the HTML file itself (one file, opens offline, readable with scripts blocked, prints cleanly) are the [acceptance checks](../SitRep/Specification.md#acceptance-checks) in the Specification.
+
+The baseline prompt does not name a format, so the baseline will probably not produce HTML. Whether to add the format to the prompt is open decision S5 in the Specification.
 
 The harness's template asks for three to five criteria in the skill itself. Criteria 1, 2, 4, 5 and 7 are the candidates.
 
@@ -145,7 +156,7 @@ If a prediction is wrong and the baseline handles something well, the skill does
 
 Before opening the pull request:
 
-- [ ] The skill passes from a clean clone with only `.agents/skills/sitrep/` added.
+- [ ] The skill passes from a clean clone with only `.agents/skills/teamb4-sitrep/` added.
 - [ ] No absolute paths anywhere in the skill.
 - [ ] Dependencies are stated and installable.
 - [ ] The skill works with no network access, or says clearly what it needs.

@@ -6,14 +6,15 @@ Things we do not know yet. When one is answered, record the answer in the [Decis
 
 | # | Question | Why it matters | Suggested default |
 |---|---|---|---|
-| T1 | What does the SitRep come out as: markdown, HTML, Word, PDF, slides? One format or several? | Drives the templates, the chart code and what "one or more formats" means for our entry. | Markdown with PNG charts first, because it is easy to inspect in test runs. Add a formatted version after. |
 | T2 | What is the reporting period: the last 7 days to the cut-off (22 to 28 April), or the last complete ISO week (20 to 26 April)? | Every "this period versus last period" figure depends on it. | Last 7 days to the cut-off, with cumulative totals alongside. |
 | T3 | Does our skill compute its own indicators, consume outputs from the Domain 2 and 3 skills, or both? | Decides how much analysis lives in our skill and what happens when other outputs are missing. | Compute a core set ourselves; accept other teams' outputs as optional inputs. |
 | T4 | Should the skill work without the MCP server? | Test runs and review start from a clean checkout with only the skill folder. | Yes, see proposal P8 in the [Decision Log](Decision-Log.md). |
 | T5 | Where does the MCP server code live, and is it part of what we submit? | The pull request may contain only skill folders. | A separate folder or repository, outside `.agents/skills/`; referenced from the skill by URL. |
 | T6 | Who is the main reader: the national incident manager, or zone leads? | Sets the level of geographic detail and the length. | National incident manager, with a ward table as an annex. |
-| T7 | One skill or several (for example `sitrep`, plus a chart skill, plus a checker)? | Smaller skills are easier to test and reuse; one skill is easier to explain. | Start with one. Split only if testing shows a part is reusable on its own. |
+| T7 | One skill or several (for example `teamb4-sitrep`, plus a chart skill, plus a checker)? | Smaller skills are easier to test and reuse; one skill is easier to explain. | Start with one. Split only if testing shows a part is reusable on its own. |
 | T9 | How do we keep the wiki out of test runs, now that it is committed in `Documentation/`? | A baseline that can read our reference figures is not a fair reference point. | Run the baseline from the original commit. Options in [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). |
+| T10 | Seven design decisions for the HTML report: how charts are drawn, placeholders for numbers, narrative format, small-number rule, whether the baseline prompt names the format, language, display mode. | They shape the first skill version. | Each has a default in the [Specification](../SitRep/Specification.md#open-decisions) (S1 to S7). |
+| T11 | What is the skill called, and where does it sit? The team asked for a file `skill-sitrep.md` in a subfolder `TeamB4`. | The file has to be named `SKILL.md`, and it has to sit in a folder directly under `.agents/skills/`: the test harness and Claude Code require that, the documentation for uploaded skills describes the same layout, and none documents a grouping folder. We have not tried a grouping folder to see what happens. The folder name is the skill name, in lowercase letters, numbers and hyphens. | Folder `.agents/skills/teamb4-sitrep/` with `SKILL.md` inside and `name: teamb4-sitrep`. This keeps the team name and "sitrep" in the one place the tools allow. The name also fixes the test run folders and the baseline. A separate `TeamB4/` folder outside `.agents/skills/` could hold drafts, but nothing in it would load as a skill. |
 | T8 | Who on the team owns what? | Nothing on the roadmap has an owner yet. | Assign at the next team check-in. |
 
 ## For the organisers or the CSO
@@ -25,7 +26,7 @@ Things we do not know yet. When one is answered, record the answer in the [Decis
 | O3 | Why does the alerts sheet show 64,182 validated alerts when the line list has about 51,673 records? | The gap of about 12,500 is almost entirely in alerts dated 15 April or later. It looks like validated alerts not yet entered in the line list. See [Alerts](../Data/Alerts.md). |
 | O4 | How will Domain 4 skills be judged, and against which prompt? | We have drafted our own success criteria in [Goals and Scope](Goals-and-Scope.md) and need to check they match. |
 | O5 | Are outputs from Domains 1 to 3 available to us as inputs, and in what form? | Affects T3. |
-| O6 | Is it acceptable to keep team documentation in `Documentation/` on `main` of the hackathon repository? | The brief says pull requests against `main` include only skill folders. The wiki was pushed to `main` on 10 December 2026. It contains no names or record identifiers. |
+| O6 | Is it acceptable to keep team documentation in `Documentation/` on `main` of the hackathon repository? | The brief says pull requests against `main` include only skill folders. The wiki was pushed to `main` on 10 December 2026. It contains no names or record identifiers. Work now continues on branch `TeamB4` (D6), so wiki changes will be part of any pull request from that branch unless they are separated out. |
 
 ## About the data
 

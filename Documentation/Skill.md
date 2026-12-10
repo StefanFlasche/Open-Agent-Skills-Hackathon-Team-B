@@ -5,6 +5,7 @@ How the agent skill is designed, tested and evaluated. Status: **Proposed.** No 
 | Page | Use it for |
 |---|---|
 | [Skill Design](Skill/Skill-Design.md) | What goes in the skill folder and in `SKILL.md` |
+| [Specification](SitRep/Specification.md) | What the skill has to produce: requirements for the HTML report |
 | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) | The baseline, the test loop, and how we judge a run |
 
 ## What an agent skill is
@@ -30,8 +31,8 @@ Open-Agent-Skills-Hackathon-Team-B/
     skill-template/          provided: the expected SKILL.md sections
   data-scenario-B/           provided: raw and processed data
   Documentation/             this wiki (committed, so test runs can see it)
-  .claude/skills -> ../.agents/skills    created by setup.sh
-  runs/sitrep/baseline, v01, v02, ...    test runs (git-ignored)
+  .claude/skills -> ../.agents/skills    created by setup.sh, if the repository is your workspace
+  runs/teamb4-sitrep/baseline, v01, v02, ...    test runs (git-ignored)
 ```
 
 ## The order of work

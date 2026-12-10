@@ -10,6 +10,7 @@ The wiki holds what the team knows and has decided. Update it as soon as somethi
 |---|---|---|
 | Sample data understood and profiled | Done (first pass, 10 Dec 2026) | [Data](Data.md) |
 | SitRep structure and indicators | Proposed, needs team review | [SitRep](SitRep.md) |
+| SitRep output specification (interactive HTML file) | Draft 0.2 (10 Dec 2026), needs team review. A working prototype is in `_prototype/sitrep/` | [Specification](SitRep/Specification.md) |
 | Skill design | Proposed, nothing built yet | [Skill](Skill.md) |
 | MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
 | No-skill baseline run | **Not done. Must happen before the skill folder is created** | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
@@ -51,7 +52,7 @@ All figures are from the processed workbook after removing duplicate records. De
 |---|---|
 | [Project](Project.md) | The brief, our goals, roadmap, decisions, open questions, glossary |
 | [Data](Data.md) | Every sheet and file explained, data quality, findings, pitfalls |
-| [SitRep](SitRep.md) | What the report contains and how each indicator is defined |
+| [SitRep](SitRep.md) | The specification for the HTML report, what it contains and how each indicator is defined |
 | [Skill](Skill.md) | How the agent skill is structured, tested and evaluated |
 | [Architecture](Architecture.md) | How the skill, the MCP server and the data fit together |
 | [Wiki Guide](Wiki-Guide.md) | How to view, edit and extend this wiki |

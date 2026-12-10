@@ -117,7 +117,7 @@ All read-only. Names and parameters are a first draft.
 
 ### Shape of a response
 
-Every tool returns the same envelope, so a caller always gets the definition and caveats with the number.
+Every tool returns the same envelope, so a caller always gets the definition and caveats with the number. The same fields are used for each indicator in the skill's indicators file, so the report builder can take numbers from either source: see the [Specification](../SitRep/Specification.md#data-contract).
 
 ```json
 {
