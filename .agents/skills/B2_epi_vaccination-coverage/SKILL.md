@@ -13,6 +13,11 @@ and do not treat either as evidence that vaccination reduced transmission.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Sheet `vaccinations`: `date`, `health_zone`, `ward`, `doses`.
 - Sheet `population` for ward population.
 - `linelist`: `case_type`, `vaccination_status`, `date_vaccination`,

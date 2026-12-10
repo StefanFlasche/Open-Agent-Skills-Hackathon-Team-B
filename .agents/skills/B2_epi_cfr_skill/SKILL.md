@@ -27,6 +27,11 @@ It is the primary result when confirmed cases exist.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Required: the processed line list
   `data-scenario-B/processed/outbreak_data_processed_2026-04-29.xlsx`,
   sheet `linelist`. Do not use the raw workbook for this estimate.

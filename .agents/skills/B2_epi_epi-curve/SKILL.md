@@ -14,6 +14,11 @@ curve by date of onset or date of reporting, and for the delay between them.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Required: processed workbook, sheet `linelist`. Columns `case_type`,
   `date_onset`, `date_reporting`.
 - Last day: 28 April 2026. Do not copy names. Do not use the raw workbook.

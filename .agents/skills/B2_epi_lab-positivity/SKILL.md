@@ -13,6 +13,11 @@ share of all alerts, and it is not an attack rate.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Processed `linelist`: `case_type`, `date_test`, `ward`, `health_zone`.
 - Last day: 28 April 2026. Suspected cases have no result.
 

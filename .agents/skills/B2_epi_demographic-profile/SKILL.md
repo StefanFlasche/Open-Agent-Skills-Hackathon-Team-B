@@ -13,6 +13,11 @@ denominators belong to the attack-rate skill.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Processed `linelist`: `case_type`, `age`, `sex`, `outcome`.
 - Age groups match sheet `population`: `0-4`, `5-14`, `15-64`, `65+`.
 - Sex is recorded as `f` and `m`, not gender. Do not copy names.

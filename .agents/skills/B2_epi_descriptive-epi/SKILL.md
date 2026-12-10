@@ -88,6 +88,7 @@ Topic skills, in this order:
 
 | Order | Skill folder | Board note |
 |---|---|---|
+| 0 | `B2_epi_confirmed-count` | Cases confirmed: distinct people; de-duplicated line list for every later skill |
 | 1 | `B2_epi_case-counts` | Cases suspected and confirmed; proportion confirmed |
 | 2 | `B2_epi_epi-curve` | Epidemic curve and reporting delay |
 | 3 | `B2_epi_demographic-profile` | Demographic profile |
@@ -111,24 +112,32 @@ Topic skills, in this order:
    sex, and negative onset-to-report delays. These are the missing-data and
    duplicate-data notes. Do not drop rows here; each topic skill applies
    its own exclusions and counts them.
-2. For each skill in the table, read `.agents/skills/<folder>/SKILL.md` and
+2. Run `B2_epi_confirmed-count` (order 0) first. It writes
+   `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`, the line list
+   with duplicate records of the same person removed and names dropped. Every later skill
+   that reads the `linelist` sheet reads that file instead, so all denominators count
+   people, not rows. The exception is `B2_epi_transmission-trees`, which matches contacts to
+   cases by name and keeps the processed sheet; it must say that duplicates were not removed.
+   If order 0 fails, the later skills read the processed sheet and the index says so.
+3. For each skill in the table, read `.agents/skills/<folder>/SKILL.md` and
    do that analysis. `B2_epi_cfr_skill` writes to `outputs/case-fatality/`. Every
    other skill writes under `outputs/descriptive-epi/<folder>/`.
-3. If a skill cannot be finished, write the error in the index and continue
+4. If a skill cannot be finished, write the error in the index and continue
    with the next skill. Do not invent the missing numbers.
-4. After the topic skills, write the descriptive analysis. Explain what was
-   done, in this order: who is counted, when cases occurred, who they are,
+5. After the topic skills, write the descriptive analysis. Explain what was
+   done, in this order: who is counted (the de-duplicated confirmed count from
+   `B2_epi_confirmed-count/confirmed_count.csv` and its difference from the official total), when cases occurred, who they are,
    where they are, how severe confirmed disease has been, how long the
    measured delays are, what the laboratory and vaccination figures say,
    and what contact tracing shows. For each figure, name the CSV it came
    from. This is the "explain the dimensions of what was done" note.
-5. End with a to-do list: analyses that were not possible, or that a person
+6. End with a to-do list: analyses that were not possible, or that a person
    still needs to check, including any best-reading definition that rested
    on a missing date (sampling date, sex-specific population, contact
    residence).
-6. Timeliness in the synthesis is the onset-to-report summary from the
+7. Timeliness in the synthesis is the onset-to-report summary from the
    epidemic-curve skill, not a new calculation.
-7. Do not claim vaccine effectiveness, a reproduction number, or an
+8. Do not claim vaccine effectiveness, a reproduction number, or an
    infection fatality ratio. Those are outside this orchestration.
 
 ## Outputs
@@ -141,7 +150,8 @@ Topic skills, in this order:
 
 ## Success criteria
 
-- `index.csv` has one row per skill in the table.
+- `index.csv` has one row per skill in the table, including order 0.
+- Confirmed counts quoted anywhere in the analysis equal `confirmed_unique`.
 - Every `done` row points to a CSV that exists and has a header.
 - The narrative quotes those CSVs and contains the to-do list.
 - No personal names appear in `outputs/descriptive-epi/`.

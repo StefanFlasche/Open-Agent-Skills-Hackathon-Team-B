@@ -15,6 +15,11 @@ separate.
 
 ## Inputs
 
+- De-duplicated line list: if `outputs/descriptive-epi/B2_epi_confirmed-count/linelist_deduplicated.xlsx`
+  exists, read its `linelist` sheet instead of the processed workbook's `linelist` sheet.
+  It is the same line list with duplicate records of the same person removed and names
+  dropped (`B2_epi_confirmed-count`). Say which one was used. Other sheets still come from
+  the processed workbook.
 - Required: `data-scenario-B/processed/outbreak_data_processed_2026-04-29.xlsx`,
   sheets `linelist` and `alerts`. Do not use the raw workbook.
 - Columns: `case_type`, `outcome`, `date_onset`, `date_test`, `health_zone`,
@@ -27,7 +32,10 @@ separate.
 
 ## Instructions
 
-1. Count rows by `case_type`. Confirmed means tested positive, Not a case
+1. Count records by `case_type` in the de-duplicated line list, and give the
+   row counts of the processed sheet beside them so the duplicates are visible
+   (`B2_epi_confirmed-count/confirmed_count.csv` has both). Without the
+   de-duplicated file, count rows and say that duplicates were not removed. Confirmed means tested positive, Not a case
    means tested negative, Suspected means not tested yet. Say so.
 2. Among rows with a `date_test`, the proportion confirmed is confirmed
    cases divided by (confirmed + Not a case). Give a Clopper-Pearson 95%
