@@ -103,7 +103,6 @@ Topic skills, in this order:
 | 12 | `B2_epi_vaccination-coverage` | Vaccination coverage |
 | 13 | `B2_epi_transmission-trees` | Transmission trees |
 | 14 | `B2_epi_lost-contacts` | Lost contacts |
-| 15 | `B2_epi_onset-to-outcome` | Symptom onset to outcome (death and recovery as competing outcomes) |
 
 ## Instructions
 
