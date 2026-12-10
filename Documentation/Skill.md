@@ -8,6 +8,7 @@ How the agent skill is designed, tested and evaluated. Status: **version 1 exist
 | [Skill Design](Skill/Skill-Design.md) | What goes in the skill folder and in `SKILL.md` |
 | [Specification](SitRep/Specification.md) | What the skill has to produce: requirements for the HTML report |
 | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) | The baseline, the test loop, and how we judge a run |
+| [Available Skills](Skill/Available-Skills.md) | Live inventory of implemented analytical & wiki-publishing skills and how they compose |
 
 ## What an agent skill is
 
