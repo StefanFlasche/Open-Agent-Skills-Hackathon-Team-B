@@ -1,6 +1,6 @@
 # Skill
 
-How the agent skill is designed, tested and evaluated. Status: **Proposed.** No skill has been written yet, on purpose: the no-skill baseline has to be run first.
+How the agent skill is designed, tested and evaluated. Status: **Proposed.** No skill has been written yet, on purpose: the no-skill baseline has to be run first. Before running it, read [The wiki is visible to test runs](Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs).
 
 | Page | Use it for |
 |---|---|
@@ -28,6 +28,8 @@ Open-Agent-Skills-Hackathon-Team-B/
       assets/                report templates
     ai-hackathon-testing/    provided: runs tests in isolated worktrees
     skill-template/          provided: the expected SKILL.md sections
+  data-scenario-B/           provided: raw and processed data
+  Documentation/             this wiki (committed, so test runs can see it)
   .claude/skills -> ../.agents/skills    created by setup.sh
   runs/sitrep/baseline, v01, v02, ...    test runs (git-ignored)
 ```
@@ -35,7 +37,7 @@ Open-Agent-Skills-Hackathon-Team-B/
 ## The order of work
 
 1. Agree the skill name.
-2. Run the no-skill baseline. **This is only possible while the skill folder does not exist.**
+2. Run the no-skill baseline. **This is only possible while the skill folder does not exist.** First decide what to do about the wiki being visible to the run: see [Testing and Evaluation](Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs).
 3. Read the baseline output and list what it got wrong.
 4. Write version 1 of the skill to fix those things.
 5. Test in a new chat, evaluate, refine, repeat.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Profile the Scenario B outbreak workbook and print every figure quoted in the wiki.
 
-Usage (from the TeamB-Wiki folder):
+Usage (from the Documentation folder of the hackathon repository):
 
-    python3 -I _tools/profile_data.py <path to data-scenario-B> > _tools/profile_output.txt
+    python3 -I _tools/profile_data.py ../data-scenario-B > _tools/profile_output.txt
 
 Reads processed/outbreak_data_processed_2026-04-29.xlsx (and the raw workbook, if
 present, for the raw-vs-processed comparison). Requires pandas and openpyxl.

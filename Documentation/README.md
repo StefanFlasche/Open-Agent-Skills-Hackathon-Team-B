@@ -1,10 +1,12 @@
-# TeamB-Wiki
+# Team B Wiki
 
 Living wiki for Team B's SitRep reporting skill (Open Agent Skills Hackathon, Scenario B).
 
 Start at [Home.md](Home.md).
 
 ## View it
+
+From this folder (`Documentation/`):
 
 ```bash
 npm run setup   # once: installs the viewer's two dependencies

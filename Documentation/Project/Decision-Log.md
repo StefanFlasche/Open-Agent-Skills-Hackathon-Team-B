@@ -6,6 +6,7 @@ One row per decision. Newest at the top of each table. "Proposed" entries are wo
 
 | # | Date | Decision | Reason | Decided by |
 |---|---|---|---|---|
+| D4 | 2026-12-10 | Move the wiki into the hackathon repository as `Documentation/` and commit it to `main`. This replaces the location in D3. | Team choice; reason not recorded. Consequence: test runs can now see the wiki, see [Testing and Evaluation](../Skill/Testing-and-Evaluation.md#the-wiki-is-visible-to-test-runs). | Team |
 | D3 | 2026-12-10 | Keep a living wiki in `TeamB-Wiki/`, as a DevOps-style markdown wiki with a simple local viewer. | One place for what the team knows and has decided, readable without special tools. | Team |
 | D2 | 2026-12-10 | Host the MCP server that supports the skill on a Cloudflare Worker. | Team choice. | Team |
 | D1 | 2026-12-10 | Our skill is a reporting skill (Domain 4). The working idea is that it produces a SitRep. | Hackathon assignment; SitRep is the standard product for communicating an outbreak to decision-makers. | Team |
