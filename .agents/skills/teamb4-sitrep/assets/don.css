@@ -1,0 +1,25 @@
+/* Layout in the style of a WHO Disease Outbreak News web page, for drafts and print. */
+:root { --who-blue: #008dc9; --who-navy: #0d2d52; --text: #2b2b2b; --muted: #6b6b6b; --line: #dcdfe4; --soft: #f2f7fb; }
+body { margin: 0; background: #fff; color: var(--text); font: 16px/1.65 "Noto Sans", "Segoe UI", Arial, sans-serif; }
+.banner { background: #fff4d6; color: #6b4e00; font-size: 13px; padding: 6px 24px; border-bottom: 1px solid #f0dfa8; }
+main { max-width: 820px; margin: 0 auto; padding: 0 24px 64px; }
+main::before { content: "World Health Organization"; display: block; padding: 18px 0 14px; margin-bottom: 28px; border-bottom: 3px solid var(--who-blue);
+  color: var(--who-blue); font-weight: 700; letter-spacing: .02em; font-size: 15px; }
+.eyebrow { margin: 0; color: var(--who-blue); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+h1 { margin: 6px 0 6px; color: var(--who-navy); font-size: 34px; line-height: 1.2; font-weight: 700; }
+.dateline { margin: 0 0 28px; color: var(--muted); font-size: 15px; }
+h2 { margin: 36px 0 10px; color: var(--who-navy); font-size: 22px; font-weight: 700; }
+h2#situation-at-a-glance + p { background: var(--soft); border-left: 4px solid var(--who-blue); padding: 16px 20px; margin-top: 8px; }
+p { margin: 10px 0; }
+ul { padding-left: 22px; } li { margin: 4px 0; }
+a { color: var(--who-blue); text-decoration: none; } a:hover { text-decoration: underline; }
+img { display: block; max-width: 100%; margin: 22px auto 4px; }
+p.cap { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 2px 0 20px; }
+p.cap i { font-style: normal; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0 4px; font-size: 14px; }
+th { background: var(--who-navy); color: #fff; font-weight: 600; text-align: left; padding: 7px 10px; }
+td { border-bottom: 1px solid var(--line); padding: 6px 10px; }
+td:not(:first-child), th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-top: 2px solid var(--who-navy); }
+.citation { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; font-style: italic; }
+@media print { main::before { padding-top: 0; } h2 { break-after: avoid; } img, table { break-inside: avoid; } .banner { display: none; } }

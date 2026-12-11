@@ -1,0 +1,210 @@
+{
+  "generated_at": "2026-12-10",
+  "wiki_root": "Documentation",
+  "skills": [
+    {
+      "folder": "modeling-audit",
+      "name": "modeling-audit",
+      "description": "Meta-skill that audits any epidemiological or statistical modeling pipeline (code, outputs, benchmarks, and written reports) for scientific integrity, anti-data-leakage (temporal split hygiene), anti-cheating (real estimation vs hardcoded answers), calibration honesty (anti-gaming sharpness + coverage), parsimony (complex models justified over simpler & naive baselines), data-availability honesty, prose-to-artifact traceability, and zero PII leakage. Use when asked to audit, stress-test, validate, or verify a modeling workflow, check for leakage or overfitting, review modeling choices, or certify that estimates are honest and reproducible.",
+      "scripts": [
+        "audit_modeling.mjs"
+      ],
+      "refs": [
+        "leakage_and_honesty_checklist.md"
+      ],
+      "assets": [
+        "audit_report_template.md"
+      ],
+      "kind": "project"
+    },
+    {
+      "folder": "outbreak-forecast",
+      "name": "outbreak-forecast",
+      "description": "Generate a calibrated multi-week outbreak forecast and Rt trajectory from processed outbreak surveillance data in any tabular or container format (CSV, TSV, Parquet, Feather, JSON, Excel, SQLite, DuckDB, RDS, Stata/SPSS, ZIP, or mixed-format folders). Automatically adapts model architecture and complexity to BOTH what data exists (1 vs W regions, 0 vs A dynamic age groups, optional mobility/vaccination/clinical tables) AND what work is requested (--scope aggregate/spatial/clinical/policy), choosing the simplest justified tier (Tier 0 Renewal/Cori Rt -> Tier 1A Spatial-Only -> Tier 1B Dynamic-Age-Only -> Tier 2 Modular WxA SEIR(V)) with zero-leakage hindcasts and naive baseline benchmarks. Do not use for standalone clinical severity / CFR / IFR estimation without forecasting (use outbreak-severity).",
+      "scripts": [
+        "check_forecast.R",
+        "estimate_rt_methods.R",
+        "load_surveillance_data.R",
+        "run_forecast.R"
+      ],
+      "refs": [
+        "implementation_blueprint.md"
+      ],
+      "assets": [
+        "report_template.md"
+      ],
+      "kind": "project"
+    },
+    {
+      "folder": "outbreak-nowcast",
+      "name": "outbreak-nowcast",
+      "description": "Generate real-time delay-corrected outbreak nowcasts (correcting right-truncation, reporting delays, pending lab tests, and MCAR date blanking) and real-time Rt estimates (both Cori 2013 and EpiNow2 GP-Renewal) from surveillance data in any tabular or container format (CSV, TSV, Parquet, Feather, JSON, Excel, SQLite, DuckDB, RDS, Stata/SPSS, ZIP, or mixed-format folders). Combines a Penalized Negative Binomial GAM (mgcv REML; NobBS/epinowcast-style) with an independent Empirical Mack Chain-Ladder (baselinenowcast-style), optional un-truncated alerts cross-check, strictly zero-leakage retrospective validation against 3 naive baselines, and a persistent Modeling Assumptions Register. Use when asked to nowcast recent incidence, correct reporting delays / right-truncation, or prevent the reporting-delay decline fallacy in real-time outbreak tracking.",
+      "scripts": [
+        "check_nowcast.R",
+        "estimate_rt_methods.R",
+        "load_surveillance_data.R",
+        "run_nowcast.R"
+      ],
+      "refs": [
+        "implementation_blueprint.md"
+      ],
+      "assets": [
+        "report_template.md"
+      ],
+      "kind": "project"
+    },
+    {
+      "folder": "outbreak-severity",
+      "name": "outbreak-severity",
+      "description": "Estimate clinical severity indicators from processed outbreak surveillance data in any tabular or container format (CSV, TSV, Parquet, Feather, JSON, Excel, SQLite, DuckDB, RDS, Stata/SPSS, ZIP, or mixed-format folders)—Case Fatality Ratio (CFR), Infection Fatality Ratio (IFR), Case Hospitalization Ratio (CHR), Infection Hospitalization Ratio (IHR), Hospital Fatality Ratio (HFR), non-hospitalized CFR, clinical progression delays/LOS, U-shaped age severity curves, multivariable risk factors, and causal vaccine effectiveness against hospitalized disease—adjusting for right-truncation and random outcome blanking. Use when asked for severity estimates, CFR, IFR, hospitalization rates, hospital mortality, length of stay, or clinical risk factors from processed outbreak data. Do not use for multi-week incidence forecasting (use outbreak-forecast).",
+      "scripts": [
+        "check_severity.R",
+        "load_surveillance_data.R",
+        "run_severity.R"
+      ],
+      "refs": [
+        "implementation_blueprint.md"
+      ],
+      "assets": [
+        "report_template.md"
+      ],
+      "kind": "project"
+    },
+    {
+      "folder": "wiki-publisher",
+      "name": "wiki-publisher",
+      "description": "Dump and publish outputs from any outbreak analytical skill (forecast, clinical severity, SitRep, spatial, or future domain skills) into an Azure DevOps-style markdown living wiki, sync the installed skills catalogue into the wiki, and verify links, attachments, viewer compatibility, and zero PII leakage. Use when asked to publish, dump, sync, or populate analysis results, reports, figures, CSVs, or skills documentation into the wiki (e.g., Documentation/).",
+      "scripts": [
+        "check_wiki.mjs",
+        "publish_to_wiki.mjs"
+      ],
+      "refs": [
+        "wiki_conventions_and_traps.md"
+      ],
+      "assets": [
+        "section_hub_template.md"
+      ],
+      "kind": "project"
+    },
+    {
+      "folder": "ai-hackathon-testing",
+      "name": "ai-hackathon-testing",
+      "description": "Silently structures how workshop participants test the agent skill they are building during the AI hackathon. Runs either a no-skill baseline (before the skill exists) or the skill triggered by the task prompt, each in its own git worktree under runs/{skill-name}/ on a branch of the same name ({skill-name}/baseline or {skill-name}/vNN), so runs are isolated and kept in git. Use when the user says \"use the ai hackathon testing skill\", \"/ai-hackathon-testing\", \"/ai-hackathon-skill\", \"no-skill baseline\", \"test my skill\", or otherwise asks to test or trial a hackathon skill.",
+      "scripts": [],
+      "refs": [],
+      "assets": [],
+      "kind": "harness"
+    },
+    {
+      "folder": "skill-template",
+      "name": "skill-template",
+      "description": "Starter structure for authoring a new hackathon agent skill. Use when creating a new skill in .agents/skills/ and you need a consistent layout for inputs, instructions, outputs, and review criteria.",
+      "scripts": [],
+      "refs": [],
+      "assets": [],
+      "kind": "harness"
+    }
+  ],
+  "sections": {
+    "Analyses": [
+      {
+        "page": "Outbreak-Nowcast",
+        "title": "Real-Time Outbreak Nowcast",
+        "file": "Analyses/Outbreak-Nowcast.md",
+        "order_index": 0,
+        "attachments_slug": "outbreak-nowcast",
+        "figures": [
+          "fig1_nowcast_epi_curve_and_rt.png",
+          "fig2_reporting_delay_triangle_and_drift.png",
+          "fig3_retrospective_validation_and_zones.png"
+        ],
+        "csvs": [
+          "daily_nowcast.csv",
+          "data_capabilities.csv",
+          "modeling_assumptions.csv",
+          "modeling_audit_summary.csv",
+          "modeling_choices.csv",
+          "nowcast_benchmarks.csv",
+          "regional_nowcast.csv",
+          "reporting_delay_distribution.csv",
+          "rt_comparison.csv",
+          "run_metadata.csv",
+          "sensitivity_and_scenarios.csv"
+        ]
+      },
+      {
+        "page": "Outbreak-Forecast",
+        "title": "Outbreak Forecast (4-Week Projection)",
+        "file": "Analyses/Outbreak-Forecast.md",
+        "order_index": 1,
+        "attachments_slug": "outbreak-forecast",
+        "figures": [
+          "fig1_city_forecast_cases_rt.png",
+          "fig2_clinical_burden_beds_deaths.png",
+          "fig3_health_zones_and_wards.png",
+          "fig4_diagnostics_backtest_sensitivity.png"
+        ],
+        "csvs": [
+          "age_group_forecast.csv",
+          "daily_city_forecast.csv",
+          "data_capabilities.csv",
+          "forecast_benchmarks.csv",
+          "health_zone_forecast.csv",
+          "modeling_assumptions.csv",
+          "modeling_audit_summary.csv",
+          "modeling_choices.csv",
+          "parameter_estimates.csv",
+          "rt_comparison.csv",
+          "run_metadata.csv",
+          "sensitivity_and_scenarios.csv",
+          "ward_forecast.csv",
+          "weekly_city_forecast.csv"
+        ]
+      },
+      {
+        "page": "Clinical-Severity",
+        "title": "Clinical Severity Estimates",
+        "file": "Analyses/Clinical-Severity.md",
+        "order_index": 2,
+        "attachments_slug": "clinical-severity",
+        "figures": [
+          "fig1_severity_methods_and_pyramid.png",
+          "fig2_age_severity_curves.png",
+          "fig3_clinical_delays_and_risk_factors.png"
+        ],
+        "csvs": [
+          "clinical_progression_delays.csv",
+          "data_capabilities.csv",
+          "ifr_ihr_sensitivity.csv",
+          "modeling_assumptions.csv",
+          "modeling_audit_summary.csv",
+          "modeling_choices.csv",
+          "non_case_and_suspected_deaths_reconciliation.csv",
+          "run_metadata.csv",
+          "severity_benchmarks.csv",
+          "severity_by_age.csv",
+          "severity_pyramid_summary.csv",
+          "severity_stratified_risk_factors.csv"
+        ]
+      },
+      {
+        "page": "Modeling-Assumptions-Register",
+        "title": "Modeling Assumptions Register (Cross-Skill)",
+        "file": "Analyses/Modeling-Assumptions-Register.md",
+        "order_index": 3,
+        "attachments_slug": null,
+        "figures": [],
+        "csvs": []
+      },
+      {
+        "page": "Modeling-Integrity-Audit",
+        "title": "Modeling Integrity, Adaptability & Multi-Format Audit",
+        "file": "Analyses/Modeling-Integrity-Audit.md",
+        "order_index": 4,
+        "attachments_slug": null,
+        "figures": [],
+        "csvs": []
+      }
+    ]
+  }
+}

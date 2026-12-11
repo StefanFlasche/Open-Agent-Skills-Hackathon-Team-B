@@ -1,0 +1,75 @@
+{
+  "_about": "Background (Epidemiology), standard advice and further-information links by disease group, for drafting DONs. Wording is paraphrased general knowledge written in the style of WHO DONs, not copied from them. A subject-matter expert must review every paragraph before publication, and check that links still work. Add groups as needed; 'match' lists lower-case keywords searched in the disease name.",
+  "groups": [
+    {
+      "id": "influenza",
+      "match": ["influenza", "flu", "h5n", "h7n", "h9n", "h1n", "h3n"],
+      "epidemiology": [
+        "Influenza A viruses circulate in birds and mammals, and some subtypes can infect humans. Seasonal influenza A and B viruses spread easily between people, mainly through respiratory droplets and aerosols when infected people cough, sneeze or talk, and through contaminated hands and surfaces. A new influenza A subtype that gains the ability to spread efficiently between people, in a population with little or no immunity, can cause a pandemic.",
+        "Illness ranges from mild upper respiratory symptoms and conjunctivitis to severe pneumonia, acute respiratory distress and death. Young children, older adults, pregnant women and people with chronic medical conditions are at higher risk of severe disease. The incubation period of seasonal influenza is short, usually about two days; for some zoonotic subtypes it has been reported to be longer.",
+        "Diagnosis requires laboratory confirmation, usually by RT-PCR. Neuraminidase inhibitors such as oseltamivir can reduce the severity and duration of illness, especially when started early, ideally within 48 hours of symptom onset. Seasonal influenza vaccines may not protect against new subtypes; candidate vaccine viruses for subtypes of pandemic concern are selected through the WHO Global Influenza Surveillance and Response System (GISRS)."
+      ],
+      "advice": [
+        "Health authorities should strengthen surveillance for influenza-like illness (ILI) and severe acute respiratory infection (SARI), test suspected cases promptly, and share viruses and sequence data through GISRS so that changes in transmissibility, severity or antiviral susceptibility can be detected.",
+        "Suspected and confirmed cases should be managed according to WHO clinical guidance, including early antiviral treatment for people with severe illness or at high risk of complications. Health facilities should apply standard and transmission-based precautions, with triage of patients with respiratory symptoms and appropriate personal protective equipment for health workers.",
+        "Contacts of cases should be identified and monitored for symptoms. Where vaccines are available, they should be offered to priority groups according to national policy and WHO recommendations. Hospitals should prepare for a rise in admissions, including oxygen supply and surge capacity.",
+        "People should be informed about symptoms, when to seek care, and protective measures such as staying home when ill, covering coughs and sneezes, hand hygiene, and wearing a mask in crowded or poorly ventilated settings when transmission is high.",
+        "Under the International Health Regulations (2005), all human infections caused by a new influenza A virus subtype are notifiable, and States Parties are required to notify WHO of such events without delay."
+      ],
+      "travel": "WHO does not recommend any travel or trade restrictions based on the current information available on this event.",
+      "further_information": [
+        ["WHO fact sheet: Influenza (avian and other zoonotic)", "https://www.who.int/news-room/fact-sheets/detail/influenza-(avian-and-other-zoonotic)"],
+        ["WHO fact sheet: Influenza (seasonal)", "https://www.who.int/news-room/fact-sheets/detail/influenza-(seasonal)"],
+        ["WHO Global Influenza Programme", "https://www.who.int/teams/global-influenza-programme"],
+        ["International Health Regulations (2005)", "https://www.who.int/publications/i/item/9789241580496"]
+      ]
+    },
+    {
+      "id": "filovirus",
+      "match": ["ebola", "marburg", "filovirus", "bundibugyo", "sudan virus"],
+      "epidemiology": [
+        "Filovirus diseases, including Ebola and Marburg virus disease, are severe and often fatal illnesses. The viruses are introduced into the human population through close contact with the blood, secretions or other body fluids of infected animals, and then spread between people through direct contact with the body fluids of sick or deceased people and with contaminated materials.",
+        "The incubation period ranges from 2 to 21 days. Illness begins suddenly with fever, fatigue, muscle pain and headache, followed by vomiting, diarrhoea and in some cases bleeding. Case fatality ratios have varied widely between outbreaks. Early supportive care with rehydration and treatment of specific symptoms improves survival; licensed vaccines and therapeutics exist for some, but not all, filoviruses."
+      ],
+      "advice": [
+        "Effective control relies on a package of interventions: case management, surveillance and contact tracing, a good laboratory service, infection prevention and control in health facilities and communities, safe and dignified burials, and community engagement.",
+        "Health workers caring for suspected or confirmed patients should apply standard, contact and droplet precautions. Contacts should be followed up for 21 days after their last exposure.",
+        "Where a licensed vaccine is available for the causative virus, ring vaccination of contacts, contacts of contacts and front-line workers is recommended."
+      ],
+      "travel": "WHO advises against any restrictions on travel to, or trade with, the affected country based on the currently available information.",
+      "further_information": [
+        ["WHO fact sheet: Ebola disease", "https://www.who.int/news-room/fact-sheets/detail/ebola-disease"],
+        ["WHO fact sheet: Marburg virus disease", "https://www.who.int/news-room/fact-sheets/detail/marburg-virus-disease"],
+        ["International Health Regulations (2005)", "https://www.who.int/publications/i/item/9789241580496"]
+      ]
+    },
+    {
+      "id": "polio",
+      "match": ["polio", "vdpv", "afp", "acute flaccid"],
+      "epidemiology": [
+        "Polio is a highly infectious viral disease that mainly affects children under five years of age. The virus spreads from person to person, mainly through the faecal-oral route, and multiplies in the intestine. A small proportion of infections cause irreversible paralysis. Circulating vaccine-derived polioviruses can emerge where population immunity is low and the weakened virus in oral polio vaccine circulates for a long time."
+      ],
+      "advice": [
+        "Countries should maintain high routine immunization coverage and sensitive surveillance for acute flaccid paralysis and environmental samples, and respond to any detection with high-quality vaccination campaigns."
+      ],
+      "travel": "WHO's position on travel is set out in the temporary recommendations under the IHR for polio, where these apply.",
+      "further_information": [
+        ["WHO fact sheet: Poliomyelitis", "https://www.who.int/news-room/fact-sheets/detail/poliomyelitis"],
+        ["Global Polio Eradication Initiative", "https://polioeradication.org/"]
+      ]
+    },
+    {
+      "id": "generic",
+      "match": [],
+      "epidemiology": [],
+      "advice": [
+        "Health authorities should maintain surveillance and laboratory capacity to detect and confirm cases promptly, provide clinical care according to WHO guidance, apply infection prevention and control measures in health facilities, trace and follow up contacts, and keep the public informed."
+      ],
+      "travel": "",
+      "further_information": [
+        ["WHO Disease Outbreak News", "https://www.who.int/emergencies/disease-outbreak-news"],
+        ["International Health Regulations (2005)", "https://www.who.int/publications/i/item/9789241580496"]
+      ]
+    }
+  ]
+}

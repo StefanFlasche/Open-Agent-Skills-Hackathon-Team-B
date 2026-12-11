@@ -7,26 +7,32 @@ How we test the skill with the hackathon's `ai-hackathon-testing` harness, and h
 ## Before anything else
 
 > [!IMPORTANT]
-> **Run the no-skill baseline before creating `.agents/skills/sitrep/`.** The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
+> **Done on 10 December 2026: the no-skill baseline exists** (`runs/teamb4-sitrep/baseline/`, branch `teamb4-sitrep/baseline`, built from commit `75ddb5c`), and the skill folder was created after it. For any future skill: run its baseline before creating its folder. The harness refuses to run a baseline if a skill of that name exists in the working copy, in the last commit, or in the assistant's list of skills. Once the skill exists, the only way back is to remove it (and commit the removal if it was committed).
 
 Also do these once:
 
-- Run `sh setup.sh` in the hackathon repository so `.claude/skills` points at `.agents/skills`.
+- Link the skills folder so Claude Code can see the skills. There are two ways, and you need exactly one:
+  - **The repository is your workspace** (what the hackathon README assumes): run `sh setup.sh` in it. It creates `.claude/skills` pointing at `.agents/skills`.
+  - **The repository is a subfolder of your workspace** (decision D7): in the parent folder, `.claude/skills` is a link to `Open-Agent-Skills-Hackathon-Team-B/.agents/skills`. This was set up on 10 December 2026 and both bundled skills appeared in the session.
+  - Doing both may list every skill twice, which would confuse the harness's check that exactly one skill was triggered. Not tested.
 - Agree the skill name. It fixes the run folders and branch names.
 
 ## How the harness works
+
+> [!NOTE]
+> The harness records "the repository you were started in" as its root. Starting a session from a parent folder, with the repository as a subfolder (D7), has not been tried with the harness. If a run goes wrong there, start the test chat with the repository itself as the working folder.
 
 Each test is run in its own git worktree: a full, separate checkout of the repository on its own branch, created from the **last commit**.
 
 | Mode | Triggered by | Folder | Branch |
 |---|---|---|---|
-| No-skill baseline | A prompt that asks for a "no-skill baseline" and names the skill | `runs/sitrep/baseline/` | `sitrep/baseline` |
-| Skill test | Any other request to use the testing skill | `runs/sitrep/v01/`, `v02/`, ... | `sitrep/v01`, ... |
+| No-skill baseline | A prompt that asks for a "no-skill baseline" and names the skill | `runs/teamb4-sitrep/baseline/` | `teamb4-sitrep/baseline` |
+| Skill test | Any other request to use the testing skill | `runs/teamb4-sitrep/v01/`, `v02/`, ... | `teamb4-sitrep/v01`, ... |
 
 What follows from that:
 
 - **Runs start clean.** Uncommitted files in the main checkout are ignored, apart from the skill itself.
-- **The skill is snapshotted.** The current `.agents/skills/sitrep/` is copied into the run and committed there, so each version folder records exactly the skill that produced it.
+- **The skill is snapshotted.** The current `.agents/skills/teamb4-sitrep/` is copied into the run and committed there, so each version folder records exactly the skill that produced it.
 - **The data is the committed data.** The agent reads `data-scenario-B/` from the checkout.
 - **Everything committed is in the run.** That now includes this wiki, in `Documentation/`. See the next section.
 - **Outputs are committed on the run's branch** and stay on your computer. `runs/` is git-ignored.
@@ -47,7 +53,8 @@ What a run can now read:
 | [Epi Snapshot](../Data/Epi-Snapshot.md), [Indicator Catalogue](../SitRep/Indicator-Catalogue.md) | The reference values we score against |
 | [Data Quality](../Data/Data-Quality.md), `_tools/profile_data.py`, `_tools/profile_output.txt` | The de-duplication method and every figure it produces |
 | [Analytical Pitfalls](../Data/Analytical-Pitfalls.md) | The mistakes we expect a baseline to make |
-| [Report Structure](../SitRep/Report-Structure.md), [Skill Design](Skill-Design.md) | The report we are trying to get |
+| [Specification](../SitRep/Specification.md), [Report Structure](../SitRep/Report-Structure.md), [Skill Design](Skill-Design.md) | The report we are trying to get, down to its format and layout |
+| `_prototype/sitrep/` (added 10 December 2026) | Working scripts that compute every indicator and build the HTML report, and a finished report. An agent that finds these can simply run them. |
 
 Why it matters:
 
@@ -77,7 +84,7 @@ Proposed. Use the **same task wording** for the baseline and every version, so r
 **Baseline** (run first, once):
 
 ```text
-Write a situation report on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B. Use this as a no-skill baseline for the skill "sitrep".
+Write a situation report on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B. Use this as a no-skill baseline for the skill "teamb4-sitrep".
 ```
 
 **Skill test** (new chat each time):
@@ -105,6 +112,10 @@ Draft. Each can be checked from the outputs alone. The reference values are on t
 | 7 | Usable by a decision-maker | Read only the first page | Cut-off stated; key messages clear; under a minute to read |
 | 8 | Reproducible | Rerun the scripts in the run folder | Same numbers |
 
+These criteria judge the content. Checks on the HTML file itself (one file, opens offline, readable with scripts blocked, prints cleanly) are the [acceptance checks](../SitRep/Specification.md#acceptance-checks) in the Specification.
+
+The baseline prompt does not name a format, so the baseline will probably not produce HTML. Whether to add the format to the prompt is open decision S5 in the Specification.
+
 The harness's template asks for three to five criteria in the skill itself. Criteria 1, 2, 4, 5 and 7 are the candidates.
 
 ## Scoring a run
@@ -113,8 +124,13 @@ Keep one row per run on this page.
 
 | Run | Date | Skill version notes | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Observations |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| baseline | | No skill | | | | | | | | | |
-| v01 | | | | | | | | | | | |
+| baseline | 2026-12-10 | No skill. Fresh agent, checkout of `75ddb5c` (no wiki). Scored from the agent's own report and its key-figures file; **the HTML has not been opened or read by a person yet** | pass | pass | not checked | not checked | not checked | fail | not checked | not checked | 51,676 records and 8,642 confirmed after its own fuzzy de-duplication (ours: 51,672 and 8,640). Said the recent fall is reporting delay. Gave a reproduction number (about 1.35), a vaccine protection estimate (37%), projections to 12 May and an estimate of about 17,900 true cases resting on one assumption. Wrote HTML with seven PNG charts without being asked for a format. Took about 27 minutes. |
+| v01 | 2026-12-10 | Skill v1 with the restyled template (D11). Fresh agent on Sonnet, checkout of `75ddb5c` plus the skill snapshot; told to read only the skill and the data, and pointed at the skill file directly, so **whether the prompt alone loads the skill was not tested**. Narrative and first screen read by the assistant; **not yet read by a person** | pass | pass | pass, by the report check (438 tagged figures match the indicators file) | pass | pass for names; `id` values cannot be searched | pass | pass, on the first screen only | pass: indicators file identical to our reference build | About 100 seconds and 54,000 tokens, against about 27 minutes for the baseline. Interactive HTML, all 11 checks pass. The check caught typed figures twice ("13 April", "under 15"); the agent reworded and rebuilt. Gaps the agent reported in the skill: it does not say which GeoJSON is the ward file; the template does not say that dates and age bands in prose count as typed figures; "for the Ministry of Health" could be the issuer or the audience (it did not set an issuer). Wording to watch: `{{C2.change}}` printed as "87% on the previous period". |
+| v02 | 2026-12-10 | Skill with the first round of fixes after `v01` (`.trend` placeholder, ward-file check, typed-figure wording, issuer note). Same method and prompt as `v01`, but **on Fable, not Sonnet**, so differences are not down to the skill edits alone. Narrative read in full by the assistant and seven comparisons checked against the indicators file; **not yet read by a person** | pass | pass | pass, by the report check (481 tagged figures) | pass | pass for names; `id` values cannot be searched | pass | pass, from the highlights text | pass: indicators file identical to our reference build | About 8 minutes and 79,000 tokens, of which about 4 minutes were two calls to a reviewer tool that is not part of the skill. First build and first check passed: no typed figures this time. Used `.trend` nine times and never typed a direction. A fuller narrative than `v01` (about 2,100 words against 1,100). Gaps the agent reported: `{{V10}} days` would print "1 days"; the format of `<cut-off>` in the file name is not stated; step 6 has no stop rule; some figures in the brief's caveats have no placeholder. The first three were fixed before `v03`. |
+| v03 | 2026-12-10 | Skill with the second round of fixes (`.days` placeholder, cut-off date format, one pass of the final read, list spacing). **This is the skill as committed.** Same method and prompt, on Fable, with the reviewer tool switched off. Narrative read in full by the assistant, with its weekly-trend, zone and ward claims checked against the indicators file and the weekly table; **not yet read by a person** | pass | pass | pass, by the report check (466 tagged figures) | pass | pass for names; `id` values cannot be searched | pass | pass, on the first screen | pass: indicators file identical to our reference build | About 4 minutes and 71,000 tokens. First build and first check passed; one rebuild after the final read. Used `.trend` and `.days`; set no issuer, citing the skill's note. Wording a reviewer should look at: "the deaths counted so far mostly follow from cases that began earlier" is stated without a hedge, and one sentence mentions "the brief", which is our working file, not something the reader knows. Gaps the agent reported, not yet acted on: whether number words ("one", "half") count as typed figures; some figures in the brief's caveats have no placeholder, the share of cases with no outcome above all; the zone and ward tables have no `.trend` form; the summary file says "decline" where the highlights say "fall". |
+| v04 | 2026-12-10 | **First run of the one-page skill (D13):** the report is one HTML file with tabs. Standard prompt, so the default tabs: Situation report and Dashboard. Same method as `v03`, on Fable, reviewer tool off, system Python with pandas and openpyxl only. Check rerun by the assistant; only the highlights of the narrative were read by the assistant; **not yet read by a person** | pass | pass | pass, by the report check (481 tagged figures; 27 figures shared by the two tabs agree) | pass | pass for names; record ids searched for this time, none found | pass in the Situation report tab. The Dashboard tab shows illustrative two-week scenarios, which is the tension noted in D12 | pass, from the highlights text | pass: indicators file identical to our reference build | About 3 minutes 40 seconds and 87,000 tokens: the Dashboard tab added no time worth noting over `v03`. No command failed; all 12 checks passed on the first build; one planned rebuild after the final read, which changed eight sentences (an unsupported positivity comparison and an over-strong highlight among them). Problems found and fixed after the run: the data profile printed sample record ids; the dashboard data held a script-chosen issue date that was not shown; the dashboard title read "Situation Report: Situation Report"; a message claimed a chart file that was not written. Gaps reported, not yet acted on: what counts as "calculating" when ranking wards by eye; which weeks are complete differs by date basis and the brief does not say so; no singular and plural form for a count of wards; several caveat figures still have no placeholder. |
+| v05 | 2026-12-10 | Same skill snapshot as `v04`, with a different prompt: "Write the **full report pack** on the H5N12 outbreak in Kirmi City for the Ministry of Health, using the processed data in data-scenario-B." On Fable, reviewer tool off, with a Python that also has matplotlib. Check rerun by the assistant; the rapid risk assessment tab was looked at as rendered; the written tabs were **not read in full by the assistant or by a person** | pass | pass | pass, by the report check (473 tagged figures) and by `check_numbers.py` on each written product | pass | pass for names; record ids searched for, none found | pass in the Situation report tab; the Dashboard scenarios as in `v04` | pass, from the highlights text | pass: indicators file identical to our reference build | About 7 and a half minutes and 152,000 tokens: about 3 minutes for the default tabs, 3 for the three written products, 1 and a half for the build, the checks and the final read. One page of 1.4 MB with five tabs. The EIS posting was left out, as the skill says when its core details are not given. No command failed. **Two tabs are marked incomplete, correctly:** the Disease Outbreak News needs a publication date, the notification date and channel, and the risk levels beyond the city; the rapid risk assessment needs its date, cited properties of the subtype, context, and the team's definitions. Nothing was invented to fill them. The agent took the country name from the project README. For a reviewer: the Disease Outbreak News says "with support from WHO and partners" and "WHO assesses the overall risk as very high", neither of which the data shows; it and the timeline give the onset date and ward of the first case; the README's totals (51,673 records, 8,642 confirmed, 122 deaths) differ from ours after de-duplication (51,672, 8,640, 120). Fixed after the run: three places where the instructions disagreed (risk scores when the user cannot be asked, dates not given, example values in the mapping reference). Gaps not yet acted on: the rapid risk assessment has blocks that neither the data nor the skill can fill and no drafting script like the Disease Outbreak News has; the style notes and the script output round percentages differently; a blank issuer leaves "Issued by:" with nothing after it in the external situation report. |
+| v06 | | | | | | | | | | | |
 
 Use pass, partial or fail in each numbered column. Under "Observations", record what the run did that surprised you. Those notes decide what changes in the next version.
 
@@ -134,6 +150,8 @@ The baseline tells us what the skill is for. Our predictions, from [Analytical P
 
 If a prediction is wrong and the baseline handles something well, the skill does not need to say it. Shorter skills are followed better.
 
+**What the baseline of 10 December showed** (one run, from the agent's report): the de-duplication and decline predictions were wrong, as it handled both. The vaccine effectiveness prediction was right, and it also produced a reproduction number and projections. So the rules in `SKILL.md` that earn their place are the ones against unsupported estimates. The scripts are still needed for a different reason: the baseline's totals differ slightly from ours, and would differ again on another run.
+
 ## Evaluating beyond a single run
 
 - **Run the same version more than once.** One good run does not show the skill is reliable. Differences between runs show where the instructions are loose.
@@ -145,7 +163,7 @@ If a prediction is wrong and the baseline handles something well, the skill does
 
 Before opening the pull request:
 
-- [ ] The skill passes from a clean clone with only `.agents/skills/sitrep/` added.
+- [ ] The skill passes from a clean clone with only `.agents/skills/teamb4-sitrep/` added.
 - [ ] No absolute paths anywhere in the skill.
 - [ ] Dependencies are stated and installable.
 - [ ] The skill works with no network access, or says clearly what it needs.

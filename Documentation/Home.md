@@ -11,9 +11,11 @@ The wiki holds what the team knows and has decided. Update it as soon as somethi
 | Sample data understood and profiled | Done (first pass, 10 Dec 2026) | [Data](Data.md) |
 | Data management skills (Domain 1) | Proposed: two skills drafted, not yet through the test harness | [Data Management](Data-Management.md) |
 | SitRep structure and indicators | Proposed, needs team review | [SitRep](SitRep.md) |
-| Skill design | Proposed, nothing built yet | [Skill](Skill.md) |
+| SitRep output specification (interactive HTML file) | Draft 0.2 (10 Dec 2026), needs team review. A working prototype is in `_prototype/sitrep/` | [Specification](SitRep/Specification.md) |
+| Skill `teamb4-sitrep` | Built and tested five times by an agent (10 Dec 2026), all checks passing. Since D13 it hands over one HTML page with the products as tabs. How to use it: [Running the Skill](Skill/Running-the-Skill.md) | [Skill](Skill.md) |
 | MCP server on Cloudflare | Proposed, nothing built yet | [Architecture](Architecture.md) |
-| No-skill baseline run | **Not done. Must happen before the skill folder is created** | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
+| Test runs | No-skill baseline and `v01` to `v05` done (10 Dec 2026) | [Testing and Evaluation](Skill/Testing-and-Evaluation.md) |
+| Analyses (published skill outputs) | Done — 5 pages (`Outbreak-Nowcast`, `Outbreak-Forecast`, `Clinical-Severity`, `Modeling-Assumptions-Register`, `Modeling-Integrity-Audit`), 5 skills registered (`_tools/wiki_registry.json`), 12/12 audit & wiki checks PASS | [Analyses](Analyses.md) |
 
 Next actions are in the [Roadmap](Project/Roadmap.md). Things we have not settled are in [Open Questions](Project/Open-Questions.md).
 
@@ -53,7 +55,8 @@ All figures are from the processed workbook after removing duplicate records. De
 | [Project](Project.md) | The brief, our goals, roadmap, decisions, open questions, glossary |
 | [Data](Data.md) | Every sheet and file explained, data quality, findings, pitfalls |
 | [Data Management](Data-Management.md) | Domain 1 skills, their output files, and how those files are checked |
-| [SitRep](SitRep.md) | What the report contains and how each indicator is defined |
-| [Skill](Skill.md) | How the agent skill is structured, tested and evaluated |
+| [SitRep](SitRep.md) | The specification for the HTML report, what it contains and how each indicator is defined |
+| [Skill](Skill.md) | How to run the agent skill, and how it is structured, tested and evaluated |
 | [Architecture](Architecture.md) | How the skill, the MCP server and the data fit together |
 | [Wiki Guide](Wiki-Guide.md) | How to view, edit and extend this wiki |
+| [Analyses](Analyses.md) | Published outputs from analytical skills (forecasts, clinical severity, figures, and aggregate CSVs) |

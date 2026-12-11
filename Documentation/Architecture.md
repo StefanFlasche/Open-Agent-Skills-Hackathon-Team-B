@@ -10,7 +10,7 @@ How the skill, the MCP server and the data fit together. Status: **Proposed.** T
 
 | Component | What it is | Where it lives | Submitted? |
 |---|---|---|---|
-| `sitrep` skill | Instructions, scripts, references and template that an assistant follows to produce the report | `Open-Agent-Skills-Hackathon-Team-B/.agents/skills/sitrep/` | Yes, by pull request |
+| `teamb4-sitrep` skill | Instructions, scripts, references and template that an assistant follows to produce the report | `Open-Agent-Skills-Hackathon-Team-B/.agents/skills/teamb4-sitrep/` | Yes, by pull request |
 | Data preparation | Script that de-duplicates the line list and computes aggregates | Inside the skill (`scripts/`); reused to build the server's data | Yes, as part of the skill |
 | MCP server | A Cloudflare Worker exposing the aggregates as MCP tools | Separate folder, location to be decided | No (the pull request takes skill folders only) |
 | Aggregates | Small JSON tables with no personal data | Bundled with the Worker | No |

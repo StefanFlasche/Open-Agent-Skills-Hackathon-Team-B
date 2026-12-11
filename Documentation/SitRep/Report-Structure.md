@@ -1,6 +1,6 @@
 # Report Structure
 
-Proposed sections of the SitRep, in order, with what each contains and which data it draws on. Status: **Proposed**.
+Proposed sections of the SitRep, in order, with what each contains and which data it draws on. Status: **Proposed**. How the HTML file presents them, and which parts are interactive, is on the [Specification](Specification.md).
 
 The structure follows the usual shape of public health outbreak situation reports: highlights, epidemiological situation, response, gaps and actions. Section names can change; the order (summary first, method last) should not.
 
