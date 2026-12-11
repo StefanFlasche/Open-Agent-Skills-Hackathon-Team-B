@@ -179,3 +179,11 @@ The input files are never modified.
   on the user's instruction.
 - The review file must be resolved by a person before the data is used for
   counts.
+
+
+## Assumptions Checklist
+Record all deduplication assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `deduplication_report.md` and verify:
+- [ ] **Pre-standardised inputs (`origin: Data-dictated`)**: Category values, dates, and whitespace are standardised beforehand so formatting variants do not hide duplicates (`handling: Sensitivity`).
+- [ ] **Record-level granularity (`origin: Data-dictated`)**: Table represents one row per individual/event (not pre-aggregated counts where identical rows are valid) (`handling: Limitation`).
+- [ ] **Near-duplicate thresholds (`origin: Analyst choice`)**: Edit distance (`<= 2` and `<= 20%`) and `>= 50%` shared comparison columns separate true duplicates from homonyms or repeat episodes (`handling: Sensitivity`).
+- [ ] **Kept-row priority & stop gates (`origin: Analyst choice`)**: Priority rule (most non-blank → has ID → first row) and `> 10%` removal / `> 1%` count-deviation stop thresholds reviewed (`handling: Limitation`).

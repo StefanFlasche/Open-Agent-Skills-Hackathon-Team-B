@@ -1,4 +1,4 @@
-# Implementation Blueprint & Bug-Prevention Guide: `outbreak-forecast`
+# Implementation Blueprint & Bug-Prevention Guide: `forecasting`
 
 This technical reference captures the exact equations, empirical checks, and real numerical traps solved during development so any model can verify, adapt, or re-implement the forecasting workflow cleanly.
 
@@ -27,11 +27,13 @@ Never assume inputs arrive as an `.xlsx` workbook or with fixed filenames. `scri
    - **Incubation period**: Interval-censored Gamma MLE on `L = max(0, onset - last_contact)`, `U = onset - first_contact` via `pgamma(U+0.5) - pgamma(max(0, L-0.5))`.
    - **Age mixing**: Cross-tabulate `from_age` vs `to_age` in linked `contacts`. If every row matches population age shares, proportionate mixing + separable age susceptibility `rel_s` is empirically validated.
    - **Mobility matrix**: Check whether `mobility` is *outside-household* contacts only. If so, raw `M_raw` leaks too much infection out of index areas and severely under-predicts them. Blending with within-ward household transmission $M_{\text{eff}} = (1 - \alpha_{\text{mob}}) I + \alpha_{\text{mob}} M_{\text{raw}}$ and estimating $\alpha_{\text{mob}}$ fixes this cleanly.
-4. **Causal Vaccine Effectiveness (Avoiding Confounding & Deferral Bias)**:
-   - Crude case vs non-case comparisons are heavily confounded by calendar time and geography (vaccination starts late and targets high-incidence wards).
-   - **Subtle deferral trap**: Separating `vaccinated after onset` out of the `unvaccinated` reference group biases the reference group (people who already had the outbreak disease defer vaccination afterward!). Anyone with `date_vaccination > date_onset` WAS **unvaccinated at onset** and MUST stay in the unvaccinated reference group.
-   - **Solver trap**: Never use `survival::clogit(..., method = "exact")` on large ward-day strata—it computes combinatorial recursions $\binom{N}{k}$ and hangs. Use unconditional logistic GLM `glm(y ~ lag_bin + factor(date_onset) + ward + age_group, family = binomial())` cross-checked with exact stratified Mantel-Haenszel (`ward × day × age_group`) and the causal contacts cohort (`date_vacc > date_first_contact` in reference).
-   - Inspect fine lag bins (`0-11d`, `12-13d`, `14-15d`, `16-17d`, `18-19d`, `20-24d`, `25+d`): immunity starting ~14 days before *infection* appears ~17–18 days before *onset* (~3 d incubation).
+4. **Upstream Skill Handoffs (Zero Duplication of Rt, Nowcasting, Severity, or Causal VE)**:
+   - **Standalone $R_t$**: Never embed Cori/EpiNow2 inside `forecasting`. Pass `--rt-file` (`rt_posterior.csv` from `rt-estimation`) for optional visual overlay alongside internal mechanistic NGM $R_t$.
+   - **Nowcasting**: Pass `--nowcast-file` (`daily_nowcast.csv` from `nowcasting`) when available.
+   - **Clinical severity**: Pass `--severity-file` (`severity_by_age.csv` / `severity_handoff.json` from `severity-estimation`); standalone fallback is explicitly tagged `Fallback` in `modeling_assumptions.csv`.
+   - **Causal Vaccine Effectiveness**: Strictly delegated to `intervention-effectiveness`. Pass `--ve-file` (`intervention_handoff.json` or `ve_estimates.csv`) to set the Tier 2 SEIRV VE prior; in standalone runs or hindcasts, use a neutral weakly informative prior (`--ve-prior-mean`, `--ve-prior-se`) for zero leakage.
+   - **Serosurvey assay accuracy**: Never invent `Se`/`Sp` defaults; pass `--sero-se` and `--sero-sp` explicitly when Rogan-Gladen context is needed.
+   - **Horizon separation**: Days 1–14 are labeled `Operational Forecast (Days 1-14)`; Days 15+ are labeled `Conditional Scenario (Days 15+)`.
 
 ---
 

@@ -74,3 +74,11 @@ Also `_pii_redaction_log.csv` in `extracted_files/`, the script in `scripts/`, t
 - Re-extracting with `--force` rewrites the CSVs with personal data. Run `redact` again straight after.
 - The raw workbook in `data-scenario-B/raw/` is not changed and still holds the personal data.
 - **Before the redacted files are used or shared, a person must review** the report's "Needs attention" list, every low-confidence classification and the decision on record identifiers, and must decide who holds the key.
+
+
+## Assumptions Checklist
+Record all redaction assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `_pii_report.md` / `_pii_columns.csv` and verify:
+- [ ] **Pseudonymisation vs anonymisation (`origin: Operational`)**: Keyed HMAC tokens are *reversible* with the encrypted vault key — not irreversible anonymisation (`handling: Limitation`).
+- [ ] **Quasi-identifier re-identification risk (`origin: Data-dictated`)**: Retained fields (age, sex, ward, exact dates) carry residual re-identification risk in small strata (`handling: Bias-Analysis`).
+- [ ] **Pre-redaction harmonisation (`origin: Data-dictated`)**: Spelling harmonisation and deduplication occurred *before* deterministic HMAC tokenisation so misspellings do not break cross-table links (`handling: Sensitivity`).
+- [ ] **Key custody & free-text fields (`origin: Operational`)**: Vault key is stored outside the repository and any free-text notes columns are audited or excluded (`handling: Limitation`).

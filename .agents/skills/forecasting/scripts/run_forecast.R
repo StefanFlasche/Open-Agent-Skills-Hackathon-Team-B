@@ -1,7 +1,9 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Parameterized Multi-Week Outbreak Forecasting Pipeline (Skill: outbreak-forecast)
-# Spatial-age SEIRV metapopulation model + hindcasts + renewal benchmark + scenarios
+# Parameterized Multi-Week Outbreak Forecasting Pipeline (Skill: forecasting)
+# Adaptive Tier 0 -> 1A -> 1B -> 2 forecasting + 1-14d operational / 15-28d scenarios
+# Consumes optional upstream handoffs (--rt-file, --nowcast-file, --severity-file, --ve-file).
+# Note: Standalone Rt, nowcasting, severity & causal VE live in their dedicated skills.
 # Privacy guardrail: Aggregates only. No personal identifiers are ever exported.
 # ==============================================================================
 
@@ -24,12 +26,21 @@ cmd_args <- commandArgs(trailingOnly = FALSE)
 script_file <- sub("^--file=", "", cmd_args[grep("^--file=", cmd_args)])
 script_dir <- if (length(script_file) >= 1L) dirname(normalizePath(script_file[1])) else "."
 source(file.path(script_dir, "load_surveillance_data.R"))
-source(file.path(script_dir, "estimate_rt_methods.R"))
 
-# Shared Assumptions Register writer (outputs/modeling_assumptions.csv + modeling_assumptions.md)
+# Shared 12-Column Assumptions Register writer (outputs/modeling_assumptions.csv + modeling_assumptions.md)
 write_assumptions_register <- function(assump_dt, out_dir, title_str, meta_vec) {
-  req_cols <- c("assumption_id", "domain", "assumption", "value_or_spec", "basis",
-                "sensitivity_or_check", "impact_if_violated", "reviewer_check", "status")
+  req_cols <- c("assumption_id", "domain", "origin", "assumption", "value_or_spec", "basis",
+                "alternatives_considered", "handling", "sensitivity_or_check",
+                "impact_if_violated", "reviewer_check", "status")
+  if (!"origin" %in% names(assump_dt)) {
+    assump_dt[, origin := fifelse(basis == "Empirical", "Data-dictated",
+                           fifelse(basis == "Prior", "Literature/External", "Analyst choice"))]
+  }
+  if (!"alternatives_considered" %in% names(assump_dt)) assump_dt[, alternatives_considered := "See modeling_choices.csv"]
+  if (!"handling" %in% names(assump_dt)) {
+    assump_dt[, handling := fifelse(status == "Sensitivity-Tested", "Sensitivity",
+                             fifelse(status == "Requires-Human-Review", "Limitation", "Propagate"))]
+  }
   for (cc in req_cols) if (!cc %in% names(assump_dt)) assump_dt[[cc]] <- ""
   assump_dt <- assump_dt[, ..req_cols]
   fwrite(assump_dt, file.path(out_dir, "outputs", "modeling_assumptions.csv"))
@@ -99,62 +110,50 @@ write_assumptions_register <- function(assump_dt, out_dir, title_str, meta_vec) 
   writeLines(lines, file.path(out_dir, "modeling_assumptions.md"))
 }
 
-build_rt_comparison_dt <- function(all_dates, t_cutoff, primary_rt_mat, en2_res, cori_res) {
-  Tn <- sum(all_dates <= t_cutoff)
-  H  <- sum(all_dates > t_cutoff)
-  Ttot <- length(all_dates)
+build_rt_comparison_dt <- function(all_dates, t_cutoff, primary_rt_mat, upstream_rt_path = NULL) {
   out <- data.table(
     date = all_dates,
     period = ifelse(all_dates <= t_cutoff, "Observed", "Forecast"),
     primary_rt_med  = round(apply(primary_rt_mat, 2, median, na.rm = TRUE), 3),
     primary_rt_lo95 = round(apply(primary_rt_mat, 2, quantile, 0.025, na.rm = TRUE), 3),
     primary_rt_hi95 = round(apply(primary_rt_mat, 2, quantile, 0.975, na.rm = TRUE), 3),
-    epinow2_rt_med  = NA_real_, epinow2_rt_lo50 = NA_real_, epinow2_rt_hi50 = NA_real_,
-    epinow2_rt_lo95 = NA_real_, epinow2_rt_hi95 = NA_real_,
-    cori_rt_med     = NA_real_, cori_rt_lo50    = NA_real_, cori_rt_hi50    = NA_real_,
-    cori_rt_lo95    = NA_real_, cori_rt_hi95    = NA_real_,
-    cori_rt_shifted_med = NA_real_,
-    epinow2_backend = if (!is.null(en2_res)) en2_res$backend else "Not run",
-    cori_backend    = if (!is.null(cori_res)) cori_res$backend else "Not run"
+    upstream_rt_med  = NA_real_,
+    upstream_rt_lo95 = NA_real_,
+    upstream_rt_hi95 = NA_real_,
+    upstream_rt_source = "Not supplied (run rt-estimation for independent Cori/WT/GP-Renewal cross-check)"
   )
-  if (!is.null(en2_res)) {
-    et <- en2_res$table
-    idx <- match(et$date, out$date)
-    ok <- !is.na(idx)
-    out$epinow2_rt_med[idx[ok]]  <- et$epinow2_rt_med[ok]
-    out$epinow2_rt_lo50[idx[ok]] <- et$epinow2_rt_lo50[ok]
-    out$epinow2_rt_hi50[idx[ok]] <- et$epinow2_rt_hi50[ok]
-    out$epinow2_rt_lo95[idx[ok]] <- et$epinow2_rt_lo95[ok]
-    out$epinow2_rt_hi95[idx[ok]] <- et$epinow2_rt_hi95[ok]
-    if (H > 0L && !is.null(en2_res$fc_rt_mat)) {
-      fc_i <- (Tn + 1L):Ttot
-      out$epinow2_rt_med[fc_i]  <- round(apply(en2_res$fc_rt_mat, 2, median, na.rm = TRUE), 3)
-      out$epinow2_rt_lo50[fc_i] <- round(apply(en2_res$fc_rt_mat, 2, quantile, 0.25, na.rm = TRUE), 3)
-      out$epinow2_rt_hi50[fc_i] <- round(apply(en2_res$fc_rt_mat, 2, quantile, 0.75, na.rm = TRUE), 3)
-      out$epinow2_rt_lo95[fc_i] <- round(apply(en2_res$fc_rt_mat, 2, quantile, 0.025, na.rm = TRUE), 3)
-      out$epinow2_rt_hi95[fc_i] <- round(apply(en2_res$fc_rt_mat, 2, quantile, 0.975, na.rm = TRUE), 3)
-    }
-  }
-  if (!is.null(cori_res)) {
-    ct <- cori_res$table
-    idx <- match(ct$date, out$date)
-    ok <- !is.na(idx)
-    out$cori_rt_med[idx[ok]]         <- ct$cori_rt_med[ok]
-    out$cori_rt_lo50[idx[ok]]        <- ct$cori_rt_lo50[ok]
-    out$cori_rt_hi50[idx[ok]]        <- ct$cori_rt_hi50[ok]
-    out$cori_rt_lo95[idx[ok]]        <- ct$cori_rt_lo95[ok]
-    out$cori_rt_hi95[idx[ok]]        <- ct$cori_rt_hi95[ok]
-    out$cori_rt_shifted_med[idx[ok]] <- ct$cori_rt_shifted_med[ok]
-    if (H > 0L && !is.null(cori_res$fc_rt_mat)) {
-      fc_i <- (Tn + 1L):Ttot
-      out$cori_rt_med[fc_i]  <- round(apply(cori_res$fc_rt_mat, 2, median, na.rm = TRUE), 3)
-      out$cori_rt_lo50[fc_i] <- round(apply(cori_res$fc_rt_mat, 2, quantile, 0.25, na.rm = TRUE), 3)
-      out$cori_rt_hi50[fc_i] <- round(apply(cori_res$fc_rt_mat, 2, quantile, 0.75, na.rm = TRUE), 3)
-      out$cori_rt_lo95[fc_i] <- round(apply(cori_res$fc_rt_mat, 2, quantile, 0.025, na.rm = TRUE), 3)
-      out$cori_rt_hi95[fc_i] <- round(apply(cori_res$fc_rt_mat, 2, quantile, 0.975, na.rm = TRUE), 3)
+  if (!is.null(upstream_rt_path) && file.exists(upstream_rt_path)) {
+    urt <- tryCatch(fread(upstream_rt_path), error = function(e) NULL)
+    if (!is.null(urt) && nrow(urt) > 0L) {
+      dcol <- intersect(c("day_or_date", "date"), names(urt))[1]
+      mcol <- intersect(c("rt_q50", "median", "epinow2_rt_med", "cori_rt_med"), names(urt))[1]
+      lcol <- intersect(c("rt_q025", "lo95", "epinow2_rt_lo95", "cori_rt_lo95"), names(urt))[1]
+      hcol <- intersect(c("rt_q975", "hi95", "epinow2_rt_hi95", "cori_rt_hi95"), names(urt))[1]
+      if (!is.na(dcol) && !is.na(mcol)) {
+        if ("method" %in% names(urt) && length(unique(urt$method)) > 1L) {
+          pref <- intersect(c("gp_renewal", "cori_infection", "cori"), unique(urt$method))[1]
+          if (!is.na(pref)) urt <- urt[method == pref]
+        }
+        u_dates <- as.Date(substr(as.character(urt[[dcol]]), 1, 10))
+        idx <- match(u_dates, out$date)
+        ok <- !is.na(idx) & is.finite(as.numeric(urt[[mcol]]))
+        out$upstream_rt_med[idx[ok]] <- round(as.numeric(urt[[mcol]][ok]), 3)
+        if (!is.na(lcol)) out$upstream_rt_lo95[idx[ok]] <- round(as.numeric(urt[[lcol]][ok]), 3)
+        if (!is.na(hcol)) out$upstream_rt_hi95[idx[ok]] <- round(as.numeric(urt[[hcol]][ok]), 3)
+        out[, upstream_rt_source := paste0("rt-estimation: ", basename(upstream_rt_path))]
+      }
     }
   }
   out
+}
+
+add_forecast_regime <- function(dates, t_cutoff) {
+  d_ahead <- as.integer(dates - t_cutoff)
+  fcase(
+    d_ahead <= 0L, "Observed",
+    d_ahead <= 14L, "Operational Forecast (Days 1-14)",
+    default = "Conditional Scenario (Days 15+)"
+  )
 }
 
 # CLI argument parsing (relative paths only)
@@ -168,14 +167,19 @@ data_path  <- get_arg("--input")
 out_dir    <- get_arg("--output-dir", "outputs/forecast")
 H_DAYS     <- as.integer(get_arg("--horizon", "28"))
 cutoff_arg <- get_arg("--cutoff", NULL)
-scope_arg  <- tolower(get_arg("--scope", "auto"))
-tier_arg   <- tolower(get_arg("--model-tier", "auto"))
-rt_methods_arg <- tolower(get_arg("--rt-methods", "both"))
-epinow2_backend_arg <- tolower(get_arg("--epinow2-backend", "auto"))
-seed_val   <- as.integer(get_arg("--seed", "20260429"))
+scope_arg    <- tolower(get_arg("--scope", "auto"))
+tier_arg     <- tolower(get_arg("--model-tier", "auto"))
+rt_file      <- get_arg("--rt-file", NULL)
+nowcast_file <- get_arg("--nowcast-file", NULL)
+severity_file <- get_arg("--severity-file", NULL)
+ve_file      <- get_arg("--ve-file", NULL)
+ve_prior_mean <- suppressWarnings(as.numeric(get_arg("--ve-prior-mean", "0.35")))
+ve_prior_se   <- suppressWarnings(as.numeric(get_arg("--ve-prior-se", "0.50")))
+ve_lag_days   <- as.integer(get_arg("--ve-lag-days", "14"))
+sero_se_arg   <- suppressWarnings(as.numeric(get_arg("--sero-se", NA_character_)))
+sero_sp_arg   <- suppressWarnings(as.numeric(get_arg("--sero-sp", NA_character_)))
+seed_val     <- as.integer(get_arg("--seed", "20260429"))
 set.seed(seed_val)
-run_cori_rt    <- rt_methods_arg %in% c("both", "cori")
-run_epinow2_rt <- rt_methods_arg %in% c("both", "epinow2")
 
 table_overrides <- list(
   linelist     = get_arg("--linelist"),
@@ -422,18 +426,11 @@ if (use_tier0) {
     inf_mat[b, ] <- sr$inf; rt_mat[b, ] <- pmax(0.05, sr$rt)
   }
 
-  # Incubation delay PMF (for EpiNow2 deconvolution & Cori shift)
-  w_delay0 <- dgamma(0:12, shape = (3.5 / 1.5)^2, rate = 3.5 / (1.5^2))
-  w_delay0[1] <- 0.02
-  w_delay0 <- w_delay0 / sum(w_delay0)
-
-  # Dual Rt estimation: Cori (2013) + EpiNow2 (GP-Renewal)
-  cori0 <- if (run_cori_rt) estimate_rt_cori(y_obs_ex, OBS_DATES, w_si, tau = 7L, shift_days = 3L, horizon = H_DAYS, B = B0, obs_disp = pmax(exp(f_main$par[4]), 10)) else NULL
-  en2_0 <- if (run_epinow2_rt) estimate_rt_epinow2(y_obs_tot, OBS_DATES, w_si, w_delay0, base_lvl = base_lvl, fit_start_idx = fit_start_idx, horizon = H_DAYS, B = B0, backend = epinow2_backend_arg) else NULL
-  rt_cmp0 <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, rt_mat, en2_0, cori0)
+  # Internal renewal Rt + optional upstream rt-estimation cross-check (zero inline Cori/EpiNow2!)
+  rt_cmp0 <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, rt_mat, upstream_rt_path = rt_file)
   fwrite(rt_cmp0, file.path(out_dir, "outputs", "rt_comparison.csv"))
 
-  # Zero-leakage hindcasts (14d & 7d) vs EpiNow2, Cori, Flat Persistence & Log-Linear
+  # Zero-leakage hindcasts (14d & 7d) vs Flat Persistence & Log-Linear Extrapolation
   run_hc0 <- function(h_days) {
     T_hc <- Tn - h_days; hold_idx <- (T_hc + 1L):Tn; y_h <- y_obs_ex[hold_idx]
     base_hc0 <- if (has_al && "validated" %in% names(alerts)) mean(y_obs_tot[1:min(14L, T_hc)]) else 0
@@ -464,14 +461,6 @@ if (use_tier0) {
       sharpness_rel95 = round(sc$sharpness_rel95, 3), obs_total = round(sc$obs_total), pred_total = round(sc$pred_total)
     )
     bm_list <- list(mk("Single-Region Renewal (Tier 0 Primary)", "Primary", sc_p))
-    if (run_epinow2_rt) {
-      en_hc <- estimate_rt_epinow2(y_obs_tot[1:T_hc], OBS_DATES[1:T_hc], w_si, w_delay0, base_lvl = base_hc0, fit_start_idx = fit_start_idx, horizon = h_days, B = B0, backend = epinow2_backend_arg)
-      if (!is.null(en_hc$fc_cases_mat)) bm_list[[length(bm_list) + 1L]] <- mk("EpiNow2 GP-Renewal", "Rt benchmark", score0(y_h, en_hc$fc_cases_mat))
-    }
-    if (run_cori_rt) {
-      co_hc <- estimate_rt_cori(y_ex_hc0, OBS_DATES[1:T_hc], w_si, tau = 7L, shift_days = 3L, horizon = h_days, B = B0, obs_disp = pmax(exp(fh$par[4]), 10))
-      if (!is.null(co_hc$fc_cases_mat)) bm_list[[length(bm_list) + 1L]] <- mk("Cori 7d Sliding-Window", "Rt benchmark", score0(y_h, co_hc$fc_cases_mat))
-    }
     bm_list[[length(bm_list) + 1L]] <- mk("Naive Flat Persistence", "Naive baseline", sc_pers)
     bm_list[[length(bm_list) + 1L]] <- mk("Naive Log-Linear Extrapolation", "Naive baseline", sc_exp)
     list(sc = sc_p, pers = sc_pers, exp = sc_exp, dt = rbindlist(bm_list))
@@ -487,7 +476,8 @@ if (use_tier0) {
     )
     setnames(d, paste0(pref, "_", names(d))); d
   }
-  daily_dt <- cbind(data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast")),
+  daily_dt <- cbind(data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast"),
+                               forecast_regime = add_forecast_regime(ALL_DATES, T_CUTOFF)),
                     q_sum0(on_mat, "cases_onset"), q_sum0(inf_mat, "infections"), q_sum0(rt_mat, "rt"))
   daily_dt[, obs_alerts_ex_val := c(round(y_obs_ex, 1), rep(NA_real_, H_DAYS))]
   fwrite(daily_dt, file.path(out_dir, "outputs", "daily_city_forecast.csv"))
@@ -526,71 +516,63 @@ if (use_tier0) {
 
   fwrite(data.table(
     choice_id = paste0("MC0", 1:6),
-    category = c("Parsimony / Model tier", "Rt estimation cross-check", "Serial interval", "Ascertainment", "Zero-leakage hindcast", "Uncertainty"),
-    decision = c("Selected Tier 0 Single-Region Renewal + Cori & EpiNow2 Rt",
-                 sprintf("Run BOTH Cori 7d (%s) AND EpiNow2 GP-Renewal (%s) alongside finite-pool Renewal",
-                         if (!is.null(cori0)) cori0$backend else "off", if (!is.null(en2_0)) en2_0$backend else "off"),
+    category = c("Parsimony / Model tier", "Upstream Rt handoff", "Serial interval", "Ascertainment", "Horizon separation & hindcast", "Uncertainty"),
+    decision = c("Selected Tier 0 Single-Region Renewal",
+                 rt_cmp0$upstream_rt_source[1],
                  si_src, "Fixed rho=35% baseline with 20-55% sensitivity",
-                 "Strictly cutoff-sliced 14d & 7d hindcasts from neutral init", "Laplace covariance + NB predictive draws (B=300)"),
+                 "Separate Days 1-14 Operational Forecast from Days 15+ Conditional Scenarios; zero-leakage 14d & 7d hindcasts",
+                 "Laplace covariance + NB predictive draws (B=300)"),
     rationale = c(pars_reason,
-                  "Cross-checks infection-time GP-deconvolved Rt (EpiNow2) against sliding-window conjugate Rt (Cori) and finite-pool renewal Rt.",
+                  "Standalone Rt estimation belongs exclusively to rt-estimation; forecasting consumes optional --rt-file overlay.",
                   "Minimal data lacks contact pairs", "Unidentifiable from single-series counts alone",
-                  "Prevents future leakage into backtest scores", "Captures parameter + observation dispersion"),
-    alternatives_considered = c("Spatial-Age SEIRV (inappropriate without spatial/age data)", "Cori-only without delay deconvolution", "Empirical contact-pair SI", "Serosurvey-anchored rho", "Rolling multi-origin CV", "MCMC"),
+                  "Prevents extrapolating unconstrained growth as unconditional point forecasts past 14 days",
+                  "Captures parameter + observation dispersion"),
+    alternatives_considered = c("Spatial-Age SEIRV (inappropriate without spatial/age data)", "Duplicating Cori/EpiNow2 inline (prohibited)", "Empirical contact-pair SI", "Serosurvey-anchored rho", "Unconditional 28d point forecast", "MCMC"),
     evidence_type = c("Parsimony", "Cross-Check", "Prior", "Prior", "Structural", "Structural"),
-    sensitivity_tested = c(TRUE, TRUE, FALSE, TRUE, TRUE, TRUE)
+    sensitivity_tested = c(TRUE, !is.null(rt_file), FALSE, TRUE, TRUE, TRUE)
   ), file.path(out_dir, "outputs", "modeling_choices.csv"))
 
   assump0 <- data.table(
-    assumption_id = sprintf("A%02d", 1:10),
-    domain = c("Data & Surveillance", "Data & Surveillance", "Natural History", "Natural History",
-               "Transmission & Mixing", "Rt Estimation (Cori)", "Rt Estimation (EpiNow2)",
-               "Ascertainment & Immunity", "Forecast Horizon & Policy", "Statistical & Inference"),
+    assumption_id = sprintf("A%02d", 1:8),
+    domain = c("Data & Surveillance", "Data & Surveillance", "Natural History", "Transmission & Mixing",
+               "Upstream Rt Handoff", "Ascertainment & Immunity", "Forecast Horizon & Policy", "Statistical & Inference"),
     assumption = c(
       "Constant pre-outbreak non-case alert baseline subtracted from daily totals",
       "Homogeneous single-region mixing without spatial or age stratification",
       "Discrete Gamma serial interval / generation time distribution",
-      "Gamma infection-to-observation delay used for EpiNow2 deconvolution",
       "Finite effective susceptible pool Neff drives epidemic turnover",
-      "Cori (2013) conjugate Gamma-Poisson sliding-window Rt on excess counts",
-      "EpiNow2-style Matern-3/2 GP on log(Rt) with delay deconvolution & future='latest'",
+      "Standalone Rt estimation is delegated to rt-estimation (optional --rt-file overlay only)",
       "Fixed baseline infection ascertainment fraction rho=35%",
-      "No new NPIs or abrupt behavioral shifts during forecast horizon",
+      "Days 1-14 are operational forecasts; Days 15+ are conditional scenarios assuming no new NPIs",
       "Laplace Gaussian approximation to posterior + Negative Binomial observation noise"
     ),
     value_or_spec = c(
       sprintf("Baseline = %.1f/day (mean of first %d days)", base_lvl, base_days),
       sprintf("N_tot = %s; Tier 0 (scope=%s)", format(round(N_tot), big.mark = ","), scope_arg),
       si_src,
-      "Gamma(mean=3.5d, SD=1.5d) on lags 0-12d",
       sprintf("Prior log(Neff/N_tot) ~ N(log(0.65), 0.35); fitted R0=%.2f", R0_0),
-      if (!is.null(cori0)) paste0(cori0$prior_spec, "; ", cori0$backend) else "Disabled",
-      if (!is.null(en2_0)) paste0(en2_0$prior_spec, "; ", en2_0$backend) else "Disabled",
+      rt_cmp0$upstream_rt_source[1],
       "rho = 35% baseline (sensitivity 20%-55%)",
-      sprintf("Horizon = %d days beyond %s", H_DAYS, as.character(T_CUTOFF)),
+      sprintf("Horizon = %d days beyond %s (1-14d operational / 15+d conditional)", H_DAYS, as.character(T_CUTOFF)),
       sprintf("BFGS MAP (conv=%d) + Hessian covariance + B=%d draws", f_main$conv, B0)
     ),
-    basis = c("Empirical", "Structural", "Prior", "Prior", "Structural", "Structural", "Structural", "Prior", "Operational", "Structural"),
+    basis = c("Empirical", "Structural", "Prior", "Structural", "Structural", "Prior", "Operational", "Structural"),
     sensitivity_or_check = c(
       "Re-estimated strictly inside 14d & 7d hindcast cutoffs",
       "Parsimony-justified when spatial/age dimensions absent or scope=aggregate",
-      "Shared across Renewal, EpiNow2, and Cori",
-      "Cross-checked via Cori delay shift vs EpiNow2 infection-time Rt",
-      "Evaluated against non-depleting EpiNow2, Cori, and naive baselines",
-      "Cross-checked against EpiNow2 and Primary Renewal in rt_comparison.csv",
-      "Cross-checked against Cori and Primary Renewal in rt_comparison.csv & forecast_benchmarks.csv",
+      "Documented in parameter_estimates.csv",
+      "Evaluated against naive baselines in forecast_benchmarks.csv",
+      "Verified zero inline Cori/EpiNow2 duplication; optional rt-estimation overlay in rt_comparison.csv",
       "Sensitivity grid tested at 20%, 35%, 55% in sensitivity_and_scenarios.csv",
-      "Untested -- policy/behavioral shifts cannot be inferred from past counts",
+      "Regime column exported in daily_city_forecast.csv",
       "14d & 7d out-of-sample WIS/CRPS and 95% PI coverage verified"
     ),
     impact_if_violated = c(
       "Shifts excess incidence and initial Rt if background syndrome spikes",
       "Misses localized hotspots or age-specific clinical severity",
       "Biases R0 and Rt magnitude (longer SI yields higher R0 for same growth rate)",
-      "Shifts EpiNow2 turning-point dates by +/- 1-2 days",
       "Mis-times epidemic peak if true effective susceptible pool differs",
-      "Lags turning points by ~tau/2 + delay; non-depleting forecast overshoots near peak",
-      "Non-depleting future='latest' overshoots multi-week horizon near herd immunity",
+      "Internal renewal Rt reflects finite-pool assumptions; compare with rt-estimation for model-free Rt",
       "Changes peak timing and true infection burden proportionally",
       "Overpredicts peak if interventions reduce transmission during forecast window",
       "Understates tail skewness if posterior is strongly non-Gaussian"
@@ -599,29 +581,25 @@ if (use_tier0) {
       "Confirm no sudden change in surveillance alert definitions during outbreak",
       "Confirm aggregate-only projection meets decision needs",
       "Replace with empirical contact-pair SI when contact tracing data become available",
-      "Verify incubation + reporting delay against local clinical linelist",
-      "Compare Renewal peak against EpiNow2/Cori short-horizon trends",
-      "Inspect rt_comparison.csv for lag between unshifted and shifted Cori Rt",
-      "Note backend used (native Stan vs R Laplace fallback) and non-depleting horizon limit",
+      "Inspect 14d hindcast WIS vs naive baselines",
+      "Run rt-estimation skill and pass --rt-file for independent Rt cross-check",
       "Review 20%-55% rho sensitivity band before citing absolute infection totals",
-      "Confirm whether new NPIs, school closures, or vaccination campaigns are planned",
+      "Communicate Days 15+ strictly as conditional scenarios, never unconditional forecasts",
       "Verify 14d hindcast 95% PI coverage and sharpness in forecast_benchmarks.csv"
     ),
-    status = c("Verified", "Verified", "Requires-Human-Review", "Cross-Checked", "Cross-Checked",
-               "Cross-Checked", "Cross-Checked", "Sensitivity-Tested", "Requires-Human-Review", "Verified")
+    status = c("Verified", "Verified", "Requires-Human-Review", "Cross-Checked",
+               if (!is.null(rt_file)) "Cross-Checked" else "Requires-Human-Review",
+               "Sensitivity-Tested", "Requires-Human-Review", "Verified")
   )
-  write_assumptions_register(assump0, out_dir, "Modeling Assumptions Register — Outbreak Forecast (Tier 0)",
+  write_assumptions_register(assump0, out_dir, "Modeling Assumptions Register — Forecasting (Tier 0)",
                              c(cutoff = as.character(T_CUTOFF), tier = tier_label))
 
   fwrite(data.table(
     input_file = basename(data_path), cutoff_date = as.character(T_CUTOFF), horizon_days = H_DAYS,
     model_tier = tier_label, raw_rows = nrow(ts_dt), merged_rows = 0L, dedup_rows = nrow(ts_dt),
     map_converged = f_main$conv, sampler = "Laplace (Tier 0 Renewal)", ess = B0,
-    cori_backend = if (!is.null(cori0)) cori0$backend else "None",
-    epinow2_backend = if (!is.null(en2_0)) en2_0$backend else "None",
+    upstream_rt_source = rt_cmp0$upstream_rt_source[1],
     rt_cutoff_primary = round(median(rt_mat[, Tn]), 3),
-    rt_cutoff_epinow2 = if (!is.null(en2_0)) round(en2_0$latest_rt$med, 3) else NA_real_,
-    rt_cutoff_cori    = if (!is.null(cori0)) round(cori0$latest_rt$med, 3) else NA_real_,
     cutoff_pred_cases = round(median(on_mat[, Tn]), 1), cutoff_obs_cases = round(tail(y_obs_ex, 1), 1),
     cum_pred_deaths = NA_real_, cum_adj_obs_deaths = NA_real_,
     hc14_mape = round(h14$sc$mape_pct, 2), hc14_cov95 = round(h14$sc$cov95_pct, 1),
@@ -635,7 +613,7 @@ if (use_tier0) {
     runtime_sec = round(proc.time()[3] - t_start, 1)
   ), file.path(out_dir, "outputs", "run_metadata.csv"))
 
-  # Core Tier 0 figures (2-panel fig1 with Primary vs EpiNow2 vs Cori Rt + fig4)
+  # Core Tier 0 figures (2-panel fig1 with Primary Renewal Rt + optional upstream rt-estimation overlay + fig4)
   p1a <- ggplot(daily_dt, aes(x = date)) +
     geom_ribbon(aes(ymin = cases_onset_lo95, ymax = cases_onset_hi95), fill = "#2E86C1", alpha = 0.2) +
     geom_line(aes(y = cases_onset_med), color = "#1B4F72", linewidth = 1.0) +
@@ -645,14 +623,16 @@ if (use_tier0) {
   p1b <- ggplot(rt_cmp0, aes(x = date)) +
     geom_hline(yintercept = 1.0, linetype = "dotted", color = "#C0392B", linewidth = 0.7) +
     geom_ribbon(aes(ymin = primary_rt_lo95, ymax = primary_rt_hi95), fill = "#8E44AD", alpha = 0.16, na.rm = TRUE) +
-    geom_ribbon(data = rt_cmp0[period == "Observed"], aes(ymin = epinow2_rt_lo95, ymax = epinow2_rt_hi95), fill = "#16A085", alpha = 0.16, na.rm = TRUE) +
     geom_line(aes(y = primary_rt_med, color = "Primary Renewal Rt"), linewidth = 1.0, na.rm = TRUE) +
-    geom_line(data = rt_cmp0[period == "Observed"], aes(y = epinow2_rt_med, color = "EpiNow2 GP-Renewal Rt"), linewidth = 0.9, linetype = "dashed", na.rm = TRUE) +
-    geom_line(data = rt_cmp0[period == "Observed"], aes(y = cori_rt_shifted_med, color = "Cori 7d Rt (delay-shifted)"), linewidth = 0.85, linetype = "dotted", na.rm = TRUE) +
     geom_vline(xintercept = T_CUTOFF, linetype = "dashed") +
-    scale_color_manual(values = c("Primary Renewal Rt" = "#5B2C6F", "EpiNow2 GP-Renewal Rt" = "#117864", "Cori 7d Rt (delay-shifted)" = "#D35400")) +
+    scale_color_manual(values = c("Primary Renewal Rt" = "#5B2C6F", "Upstream rt-estimation" = "#117864")) +
     theme_minimal(base_size = 11) + theme(legend.position = "bottom", legend.title = element_blank()) +
-    labs(title = "B. Effective Rt Cross-Check: Renewal vs EpiNow2 vs Cori (7d)", x = "Date", y = "Effective Rt")
+    labs(title = "B. Internal Renewal Rt Trajectory (with Optional Upstream rt-estimation Overlay)", x = "Date", y = "Effective Rt")
+  if (any(is.finite(rt_cmp0$upstream_rt_med))) {
+    p1b <- p1b +
+      geom_ribbon(data = rt_cmp0[is.finite(upstream_rt_lo95)], aes(ymin = upstream_rt_lo95, ymax = upstream_rt_hi95), fill = "#16A085", alpha = 0.16, na.rm = TRUE) +
+      geom_line(data = rt_cmp0[is.finite(upstream_rt_med)], aes(y = upstream_rt_med, color = "Upstream rt-estimation"), linewidth = 0.9, linetype = "dashed", na.rm = TRUE)
+  }
   png(file.path(out_dir, "figures", "fig1_city_forecast_cases_rt.png"), width = 9.5, height = 7.6, units = "in", res = 300)
   grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 1, heights = unit(c(0.56, 0.44), "null"))))
   print(p1a, vp = viewport(layout.pos.row = 1, layout.pos.col = 1)); print(p1b, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
@@ -888,14 +868,10 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
          sharpness_rel95 = mean((hi95 - lo95) / pmax(1, med)), obs_total = sum(y), pred_total = sum(med))
   }
 
-  # Generation time & incubation delay PMFs for dual Cori + EpiNow2 Rt cross-check
-  w_si1 <- dgamma(seq_len(12L), shape = 2.8, rate = 2.8 / (L1 + 0.75 * D1 - 0.5 * DT1)); w_si1 <- w_si1 / sum(w_si1)
-  w_del1 <- dgamma(0:12, shape = (3.5 / 1.5)^2, rate = 3.5 / (1.5^2)); w_del1[1] <- 0.02; w_del1 <- w_del1 / sum(w_del1)
+  # Internal SEIR Rt + optional upstream rt-estimation cross-check (zero inline Cori/EpiNow2!)
   city_tot1 <- rowSums(val_obs1)
   base_tot1 <- sum(base_w1)
-  cori1 <- if (run_cori_rt) estimate_rt_cori(city_ex1, OBS_DATES, w_si1, tau = 7L, shift_days = 3L, horizon = H_DAYS, B = B1, obs_disp = 40) else NULL
-  en2_1 <- if (run_epinow2_rt) estimate_rt_epinow2(city_tot1, OBS_DATES, w_si1, w_del1, base_lvl = base_tot1, fit_start_idx = fit_start1, horizon = H_DAYS, B = B1, backend = epinow2_backend_arg) else NULL
-  rt_cmp1 <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, rt_m1, en2_1, cori1)
+  rt_cmp1 <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, rt_m1, upstream_rt_path = rt_file)
   fwrite(rt_cmp1, file.path(out_dir, "outputs", "rt_comparison.csv"))
 
   run_hc1 <- function(h_days) {
@@ -939,14 +915,6 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
       sharpness_rel95 = round(sc$sharpness_rel95, 3), obs_total = round(sc$obs_total), pred_total = round(sc$pred_total)
     )
     bm_list1 <- list(mk(tier_label, "Primary", sc_p))
-    if (run_epinow2_rt) {
-      en_hc1 <- estimate_rt_epinow2(city_tot1[1:T_hc], OBS_DATES[1:T_hc], w_si1, w_del1, base_lvl = base_hc1, fit_start_idx = fit_start1, horizon = h_days, B = B1, backend = epinow2_backend_arg)
-      if (!is.null(en_hc1$fc_cases_mat)) bm_list1[[length(bm_list1) + 1L]] <- mk("EpiNow2 GP-Renewal", "Rt benchmark", score1(y_h, en_hc1$fc_cases_mat))
-    }
-    if (run_cori_rt) {
-      co_hc1 <- estimate_rt_cori(y_ex_hc1, OBS_DATES[1:T_hc], w_si1, tau = 7L, shift_days = 3L, horizon = h_days, B = B1, obs_disp = 40)
-      if (!is.null(co_hc1$fc_cases_mat)) bm_list1[[length(bm_list1) + 1L]] <- mk("Cori 7d Sliding-Window", "Rt benchmark", score1(y_h, co_hc1$fc_cases_mat))
-    }
     bm_list1[[length(bm_list1) + 1L]] <- mk("Naive Flat Persistence", "Naive baseline", sc_pers)
     bm_list1[[length(bm_list1) + 1L]] <- mk("Naive Log-Linear Extrapolation", "Naive baseline", sc_exp)
     list(sc = sc_p, pers = sc_pers, exp = sc_exp, sp_rho = sp_rho, s_wmae = s_wmae, n_wmae = n_wmae, sp_sk = sp_sk,
@@ -961,7 +929,8 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
                     hi95 = round(apply(mat, 2, quantile, 0.975), 2))
     setnames(d, paste0(pref, "_", names(d))); d
   }
-  daily_dt <- cbind(data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast")),
+  daily_dt <- cbind(data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast"),
+                               forecast_regime = add_forecast_regime(ALL_DATES, T_CUTOFF)),
                     q_sum1(on_m1, "cases_onset"), q_sum1(inf_m1, "infections"), q_sum1(rt_m1, "rt"))
   daily_dt[, obs_alerts_ex_val := c(round(city_ex1, 1), rep(NA_real_, H_DAYS))]
   fwrite(daily_dt, file.path(out_dir, "outputs", "daily_city_forecast.csv"))
@@ -1012,36 +981,32 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
 
   fwrite(data.table(
     choice_id = sprintf("MC%02d", 1:6),
-    category = c("Parsimony / Model tier", "Dimensionality", "Discretization", "Rt estimation cross-check", "Ascertainment", "Zero-leakage hindcast"),
+    category = c("Parsimony / Model tier", "Dimensionality", "Discretization", "Upstream Rt handoff", "Ascertainment", "Horizon separation & hindcast"),
     decision = c(paste("Selected", tier_label), sprintf("Dynamic W=%d regions, A=%d age groups (no absent modules)", W_m, A_m),
                  "Erlang-2 dt=0.25d (4 substeps/day)",
-                 sprintf("Cross-checked SEIR Rt against BOTH EpiNow2 (%s) and Cori 7d (%s)",
-                         if (!is.null(en2_1)) en2_1$backend else "off", if (!is.null(cori1)) cori1$backend else "off"),
-                 "Beta(7,13) prior + 20%-55% sensitivity", "Strictly cutoff-sliced 14d & 7d hindcasts from neutral init"),
+                 rt_cmp1$upstream_rt_source[1],
+                 "Beta(7,13) prior + 20%-55% sensitivity", "Separate 1-14d operational forecast vs 15+d conditional scenarios; zero-leakage 14d & 7d hindcasts"),
     rationale = c(pars_reason, "Matched directly to discovered input dimensions", "Eliminates Euler generation-time drift",
-                  "Independent non-parametric GP-renewal and conjugate sliding-window Rt validation",
-                  "Propagates ascertainment uncertainty", "Zero future data peeking"),
+                  "Standalone Rt estimation belongs exclusively to rt-estimation; forecasting consumes optional --rt-file overlay",
+                  "Propagates ascertainment uncertainty", "Zero future data peeking and honest multi-week framing"),
     alternatives_considered = c("Tier 0 Renewal; Full Tier 2 Spatial-Age SEIRV", "Hardcoded 30x4 grid", "dt=0.5d",
-                                "SEIR-only or Cori-only Rt", "Fixed point rho", "Warm-started hindcast"),
+                                "Duplicating Cori/EpiNow2 inline (prohibited)", "Fixed point rho", "Warm-started hindcast"),
     evidence_type = c("Parsimony", "Empirical", "Structural", "Cross-Check", "Prior", "Structural"),
-    sensitivity_tested = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE)
+    sensitivity_tested = c(TRUE, TRUE, TRUE, !is.null(rt_file), TRUE, TRUE)
   ), file.path(out_dir, "outputs", "modeling_choices.csv"))
 
   assump1 <- data.table(
-    assumption_id = sprintf("A%02d", 1:10),
+    assumption_id = sprintf("A%02d", 1:8),
     domain = c("Data & Surveillance", "Natural History", "Transmission & Mixing", "Transmission & Mixing",
-               "Rt Estimation (Cori)", "Rt Estimation (EpiNow2)", "Ascertainment & Immunity",
-               "Forecast Horizon & Policy", "Forecast Horizon & Policy", "Statistical & Inference"),
+               "Upstream Rt Handoff", "Ascertainment & Immunity", "Forecast Horizon & Policy", "Statistical & Inference"),
     assumption = c(
       "Constant pre-outbreak baseline subtracted from daily surveillance counts",
       "Erlang-2 latent and infectious compartments at dt=0.25d",
       "Model dimensionality strictly matches observed regions and age strata",
       if (is_1a) "Spatial coupling via blended identity + mobility/uniform matrix" else "Proportionate age mixing with age-specific susceptibility multipliers",
-      "Cori (2013) conjugate Gamma-Poisson sliding-window Rt on excess counts",
-      "EpiNow2-style Matern-3/2 GP on log(Rt) with delay deconvolution & future='latest'",
+      "Standalone Rt estimation is delegated to rt-estimation (optional --rt-file overlay only)",
       "Jointly fitted ascertainment rho with Beta(7,13) prior",
-      "No vaccination module applied (vaccination data absent in this regime)",
-      "No new NPIs or abrupt behavioral shifts during forecast horizon",
+      "Days 1-14 are operational forecasts; Days 15+ are conditional scenarios assuming no new NPIs or vaccination module",
       "Laplace Gaussian covariance + Negative Binomial predictive draws"
     ),
     value_or_spec = c(
@@ -1049,24 +1014,20 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
       sprintf("L=%.1fd, D=%.1fd, dt=%.2fd (implied GT=%.2fd)", L1, D1, DT1, L1 + 0.75 * D1 - 0.5 * DT1),
       sprintf("%s (W=%d, A=%d, N_tot=%s)", tier_label, W_m, A_m, format(round(N_tot1), big.mark = ",")),
       if (is_1a) sprintf("has_mobility=%s; fitted alpha_mob=%.2f", has_mob, u_m$alpha_m) else sprintf("A=%d dynamic age groups", A_m),
-      if (!is.null(cori1)) paste0(cori1$prior_spec, "; ", cori1$backend) else "Disabled",
-      if (!is.null(en2_1)) paste0(en2_1$prior_spec, "; ", en2_1$backend) else "Disabled",
+      rt_cmp1$upstream_rt_source[1],
       sprintf("Beta(7,13) prior; fitted rho=%.1f%%; sensitivity 20%%-55%%", 100 * u_m$rho),
-      sprintf("has_vacc=%s", has_vacc),
-      sprintf("Horizon = %d days beyond %s", H_DAYS, as.character(T_CUTOFF)),
+      sprintf("Horizon = %d days beyond %s (has_vacc=%s)", H_DAYS, as.character(T_CUTOFF), has_vacc),
       sprintf("MAP conv=%d; B=%d Laplace draws", fm1$conv, B1)
     ),
-    basis = c("Empirical", "Structural", "Empirical", "Structural", "Structural", "Structural", "Prior", "Fallback", "Operational", "Structural"),
+    basis = c("Empirical", "Structural", "Empirical", "Structural", "Structural", "Prior", "Operational", "Structural"),
     sensitivity_or_check = c(
       "Re-estimated strictly inside 14d & 7d hindcasts",
       "Calibrated dt=0.25d eliminates +32% generation-time stretching",
       "Verified by M1 data-capability gate",
       if (is_1a) "Spatial MAE skill evaluated vs naive uniform allocation" else "Age-group counts fitted jointly",
-      "Cross-checked in rt_comparison.csv & forecast_benchmarks.csv",
-      "Cross-checked in rt_comparison.csv & forecast_benchmarks.csv",
+      "Verified zero inline Cori/EpiNow2 duplication; optional rt-estimation overlay in rt_comparison.csv",
       "Sensitivity grid tested at 20%, 35%, 55%",
-      "Explicitly logged in data_capabilities.csv",
-      "Untested -- policy/behavioral shifts cannot be inferred from past counts",
+      "Regime column exported in daily_city_forecast.csv",
       "14d & 7d hindcast WIS, CRPS, and 95% PI coverage verified"
     ),
     impact_if_violated = c(
@@ -1074,11 +1035,9 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
       "Biases R0-growth relationship if true GT differs",
       "Omitted dimensions are not projected",
       "Misallocates spatial or age burden if true contact matrix differs",
-      "Lags turning points by ~tau/2 + delay; non-depleting forecast overshoots near peak",
-      "Non-depleting future='latest' overshoots multi-week horizon near herd immunity",
+      "Mechanistic SEIR Rt reflects compartmental assumptions; cross-check against rt-estimation",
       "Shifts peak timing and true infection totals",
-      "Overpredicts burden if unrecorded vaccination campaign is active",
-      "Overpredicts peak if new NPIs occur during forecast window",
+      "Overpredicts peak if new NPIs or vaccination occur during forecast window",
       "May understate asymmetric tail risk"
     ),
     reviewer_check = c(
@@ -1086,15 +1045,14 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
       "Verify generation time against local contact tracing when available",
       "Confirm selected tier matches decision requirements",
       "Review ward/age disaggregation against local surveillance",
-      "Inspect rt_comparison.csv for Cori vs EpiNow2 vs SEIR agreement",
-      "Note EpiNow2 backend (native Stan vs R Laplace fallback)",
+      "Run rt-estimation skill and pass --rt-file for independent Rt cross-check",
       "Review 20%-55% rho sensitivity scenarios",
-      "Supply vaccination table if a reactive campaign is underway",
-      "Confirm whether new NPIs or behavioral changes are planned",
+      "Communicate Days 15+ strictly as conditional scenarios",
       "Inspect 14d hindcast calibration in forecast_benchmarks.csv"
     ),
-    status = c("Verified", "Verified", "Verified", "Cross-Checked", "Cross-Checked", "Cross-Checked",
-               "Sensitivity-Tested", "Requires-Human-Review", "Requires-Human-Review", "Verified")
+    status = c("Verified", "Verified", "Verified", "Cross-Checked",
+               if (!is.null(rt_file)) "Cross-Checked" else "Requires-Human-Review",
+               "Sensitivity-Tested", "Requires-Human-Review", "Verified")
   )
   write_assumptions_register(assump1, out_dir, paste0("Modeling Assumptions Register — ", tier_label),
                              c(cutoff = as.character(T_CUTOFF), tier = tier_label))
@@ -1103,11 +1061,8 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
     input_file = basename(data_path), cutoff_date = as.character(T_CUTOFF), horizon_days = H_DAYS,
     model_tier = tier_label, raw_rows = nrow(val_obs1), merged_rows = 0L, dedup_rows = nrow(val_obs1),
     map_converged = fm1$conv, sampler = paste0("Laplace (", selected_tier, ")"), ess = B1,
-    cori_backend = if (!is.null(cori1)) cori1$backend else "None",
-    epinow2_backend = if (!is.null(en2_1)) en2_1$backend else "None",
+    upstream_rt_source = rt_cmp1$upstream_rt_source[1],
     rt_cutoff_primary = round(median(rt_m1[, Tn]), 3),
-    rt_cutoff_epinow2 = if (!is.null(en2_1)) round(en2_1$latest_rt$med, 3) else NA_real_,
-    rt_cutoff_cori    = if (!is.null(cori1)) round(cori1$latest_rt$med, 3) else NA_real_,
     cutoff_pred_cases = round(median(on_m1[, Tn]), 1), cutoff_obs_cases = round(tail(city_ex1, 1), 1),
     cum_pred_deaths = NA_real_, cum_adj_obs_deaths = NA_real_,
     hc14_mape = round(h14$sc$mape_pct, 2), hc14_cov95 = round(h14$sc$cov95_pct, 1),
@@ -1130,14 +1085,16 @@ if (selected_tier %in% c("tier1a", "tier1b")) {
   p1b <- ggplot(rt_cmp1, aes(x = date)) +
     geom_hline(yintercept = 1.0, linetype = "dotted", color = "#C0392B", linewidth = 0.7) +
     geom_ribbon(aes(ymin = primary_rt_lo95, ymax = primary_rt_hi95), fill = "#8E44AD", alpha = 0.16, na.rm = TRUE) +
-    geom_ribbon(data = rt_cmp1[period == "Observed"], aes(ymin = epinow2_rt_lo95, ymax = epinow2_rt_hi95), fill = "#16A085", alpha = 0.16, na.rm = TRUE) +
     geom_line(aes(y = primary_rt_med, color = "Primary SEIR Rt"), linewidth = 1.0, na.rm = TRUE) +
-    geom_line(data = rt_cmp1[period == "Observed"], aes(y = epinow2_rt_med, color = "EpiNow2 GP-Renewal Rt"), linewidth = 0.9, linetype = "dashed", na.rm = TRUE) +
-    geom_line(data = rt_cmp1[period == "Observed"], aes(y = cori_rt_shifted_med, color = "Cori 7d Rt (delay-shifted)"), linewidth = 0.85, linetype = "dotted", na.rm = TRUE) +
     geom_vline(xintercept = T_CUTOFF, linetype = "dashed") +
-    scale_color_manual(values = c("Primary SEIR Rt" = "#5B2C6F", "EpiNow2 GP-Renewal Rt" = "#117864", "Cori 7d Rt (delay-shifted)" = "#D35400")) +
+    scale_color_manual(values = c("Primary SEIR Rt" = "#5B2C6F", "Upstream rt-estimation" = "#117864")) +
     theme_minimal(base_size = 11) + theme(legend.position = "bottom", legend.title = element_blank()) +
-    labs(title = "B. Effective Rt Cross-Check: SEIR vs EpiNow2 vs Cori (7d)", x = "Date", y = "Effective Rt")
+    labs(title = "B. Internal SEIR Rt Trajectory (with Optional Upstream rt-estimation Overlay)", x = "Date", y = "Effective Rt")
+  if (any(is.finite(rt_cmp1$upstream_rt_med))) {
+    p1b <- p1b +
+      geom_ribbon(data = rt_cmp1[is.finite(upstream_rt_lo95)], aes(ymin = upstream_rt_lo95, ymax = upstream_rt_hi95), fill = "#16A085", alpha = 0.16, na.rm = TRUE) +
+      geom_line(data = rt_cmp1[is.finite(upstream_rt_med)], aes(y = upstream_rt_med, color = "Upstream rt-estimation"), linewidth = 0.9, linetype = "dashed", na.rm = TRUE)
+  }
   png(file.path(out_dir, "figures", "fig1_city_forecast_cases_rt.png"), width = 9.5, height = 7.6, units = "in", res = 300)
   grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 1, heights = unit(c(0.56, 0.44), "null"))))
   print(p1a, vp = viewport(layout.pos.row = 1, layout.pos.col = 1)); print(p1b, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
@@ -1484,93 +1441,82 @@ add_param("Severity", "Delay-adjusted CHR (overall confirmed)",
           round(100 * chr_overall, 2), round(100 * (chr_overall - 1.96 * chr_overall_se), 2),
           round(100 * (chr_overall + 1.96 * chr_overall_se), 2), "%", sprintf("eff_denom=%.0f", sum(conf_on$f_adm)))
 
-# 2.5 Causal Vaccine Effectiveness (TND + MH + Contacts)
-vacc_start <- min(vacc$date, na.rm = TRUE)
-tnd <- co[case_type %in% c("Confirmed case", "Not a case") & !is.na(date_onset) &
-          !is.na(age_group) & !is.na(vaccination_status) & date_onset >= vacc_start]
-tnd[, y := as.integer(case_type == "Confirmed case")]
-tnd[, v_lag := as.numeric(date_onset - date_vaccination)]
-tnd[, lag_bin := fcase(
-  vaccination_status == "unvaccinated" | (!is.na(v_lag) & v_lag < 0), "unvacc",
-  v_lag >= 0 & v_lag <= 11, "d0_11",
-  v_lag >= 12 & v_lag <= 13, "d12_13",
-  v_lag >= 14 & v_lag <= 15, "d14_15",
-  v_lag >= 16 & v_lag <= 17, "d16_17",
-  v_lag >= 18 & v_lag <= 19, "d18_19",
-  v_lag >= 20 & v_lag <= 24, "d20_24",
-  v_lag >= 25, "d25p"
-)]
-tnd[, lag_bin := factor(lag_bin, levels = c("unvacc","d0_11","d12_13","d14_15","d16_17","d18_19","d20_24","d25p"))]
-tnd[, day_f := factor(date_onset)]
-fit_tnd_bins <- glm(y ~ lag_bin + day_f + ward + age_group, data = tnd, family = binomial())
-cb <- summary(fit_tnd_bins)$coefficients
-vb <- grep("^lag_bin", rownames(cb))
-ve_lag_dt <- data.table(
-  lag_bin = sub("^lag_bin", "", rownames(cb)[vb]),
-  log_or  = cb[vb, 1], se = cb[vb, 2],
-  ve      = 1 - exp(cb[vb, 1]),
-  ve_lo   = 1 - exp(cb[vb, 1] + 1.96 * cb[vb, 2]),
-  ve_hi   = 1 - exp(cb[vb, 1] - 1.96 * cb[vb, 2])
-)
+# 2.5 Vaccine Effectiveness Prior / Upstream Handoff (Causal VE strictly delegated to intervention-effectiveness)
+ve_prior_src <- sprintf("Neutral weakly-informative prior (mean=%.0f%%, log-OR SD=%.2f; run intervention-effectiveness for causal VE)",
+                        100 * ve_prior_mean, ve_prior_se)
+log_or_ve18 <- log(max(0.05, min(0.98, 1 - ve_prior_mean)))
+se_ve18     <- max(0.05, ve_prior_se)
+if (!is.null(ve_file) && file.exists(ve_file)) {
+  if (grepl("\\.json$", ve_file, ignore.case = TRUE)) {
+    jtxt <- paste(readLines(ve_file, warn = FALSE), collapse = "\n")
+    m_lor <- regmatches(jtxt, regexpr('"log_or"\\s*:\\s*[-0-9.eE]+', jtxt))
+    m_se  <- regmatches(jtxt, regexpr('"log_or_se"\\s*:\\s*[0-9.eE]+', jtxt))
+    if (length(m_lor) == 1L && length(m_se) == 1L) {
+      v_lor <- suppressWarnings(as.numeric(sub('.*:', '', m_lor)))
+      v_se  <- suppressWarnings(as.numeric(sub('.*:', '', m_se)))
+      if (is.finite(v_lor) && is.finite(v_se) && v_se > 0) {
+        log_or_ve18 <- v_lor; se_ve18 <- v_se
+        ve_prior_src <- paste0("Upstream intervention-effectiveness handoff (", basename(ve_file), ")")
+      }
+    }
+  } else {
+    vf <- tryCatch(fread(ve_file), error = function(e) NULL)
+    if (!is.null(vf) && nrow(vf) >= 1L && all(c("ve", "lo95", "hi95") %in% tolower(names(vf)))) {
+      nms_v <- tolower(names(vf)); setnames(vf, nms_v)
+      v_est <- as.numeric(vf$ve[1]); if (abs(v_est) > 1) v_est <- v_est / 100
+      v_lo  <- as.numeric(vf$lo95[1]); if (abs(v_lo) > 1) v_lo <- v_lo / 100
+      v_hi  <- as.numeric(vf$hi95[1]); if (abs(v_hi) > 1) v_hi <- v_hi / 100
+      if (is.finite(v_est) && v_est < 0.99) {
+        log_or_ve18 <- log(max(0.02, 1 - v_est))
+        if (is.finite(v_lo) && is.finite(v_hi)) se_ve18 <- max(0.05, abs(log(max(0.02, 1 - v_lo)) - log(max(0.02, 1 - v_hi))) / (2 * 1.96))
+        ve_prior_src <- paste0("Upstream intervention-effectiveness CSV (", basename(ve_file), ")")
+      }
+    }
+  }
+}
+ve18_est <- 1 - exp(log_or_ve18)
+ve18_lo  <- 1 - exp(log_or_ve18 + 1.96 * se_ve18)
+ve18_hi  <- 1 - exp(log_or_ve18 - 1.96 * se_ve18)
+add_param("Vaccination", "VE prior/handoff (for SEIRV vaccination module)",
+          round(100 * ve18_est, 1), round(100 * ve18_lo, 1), round(100 * ve18_hi, 1), "%", ve_prior_src)
 
-tnd[, v_pool := fcase(
-  vaccination_status == "unvaccinated" | (!is.na(v_lag) & v_lag < 0), "unvacc",
-  v_lag >= 0 & v_lag <= 13, "d0_13",
-  v_lag >= 14 & v_lag <= 17, "d14_17",
-  v_lag >= 18, "d18plus"
-)]
-tnd[, v_pool := factor(v_pool, levels = c("unvacc","d0_13","d14_17","d18plus"))]
-fit_tnd_pool <- glm(y ~ v_pool + day_f + ward + age_group, data = tnd, family = binomial())
-cp <- summary(fit_tnd_pool)$coefficients
-log_or_ve18 <- cp["v_poold18plus", 1]
-se_ve18     <- cp["v_poold18plus", 2]
-ve18_est    <- 1 - exp(log_or_ve18)
-ve18_lo     <- 1 - exp(log_or_ve18 + 1.96 * se_ve18)
-ve18_hi     <- 1 - exp(log_or_ve18 - 1.96 * se_ve18)
+# Optional upstream severity handoff (--severity-file from severity-estimation)
+sev_handoff_used <- FALSE
+if (!is.null(severity_file) && file.exists(severity_file) && grepl("\\.csv$", severity_file, ignore.case = TRUE)) {
+  sf_in <- tryCatch(fread(severity_file), error = function(e) NULL)
+  if (!is.null(sf_in) && all(c("age_group", "chr_pct", "cfr_pct") %in% names(sf_in))) {
+    for (ag_i in seq_len(nrow(sev_age))) {
+      hit <- sf_in[age_group == sev_age$age_group[ag_i]]
+      if (nrow(hit) >= 1L && is.finite(hit$chr_pct[1]) && is.finite(hit$cfr_pct[1])) {
+        sev_age$chr[ag_i] <- hit$chr_pct[1] / 100
+        sev_age$cfr[ag_i] <- hit$cfr_pct[1] / 100
+        sev_handoff_used <- TRUE
+      }
+    }
+  }
+}
 
-sub_mh <- tnd[v_pool %in% c("unvacc", "d18plus")]
-sub_mh[, strata := paste(ward, date_onset, age_group, sep = "_")]
-tm <- sub_mh[, .(a = sum(y == 1L & v_pool == "d18plus"), b = sum(y == 0L & v_pool == "d18plus"),
-                 c = sum(y == 1L & v_pool == "unvacc"),  d = sum(y == 0L & v_pool == "unvacc"), N = .N), by = strata]
-tm <- tm[(a + c) > 0 & (b + d) > 0 & (a + b) > 0 & (c + d) > 0]
-ve_mh18 <- 1 - sum(tm$a * tm$d / tm$N) / sum(tm$b * tm$c / tm$N)
+# 2.6 Serosurvey ascertainment context (never invent assay Se/Sp defaults — require --sero-se & --sero-sp)
+sero_rg_applied <- is.finite(sero_se_arg) && is.finite(sero_sp_arg) &&
+  sero_se_arg > 0 && sero_se_arg <= 1 && sero_sp_arg > 0 && sero_sp_arg <= 1 &&
+  (sero_se_arg + sero_sp_arg > 1)
+if (!is.null(sero) && !is.null(contacts) && nrow(sero) > 0L && nrow(contacts) > 0L) {
+  sm <- merge(sero, contacts[, .(contact_name = to, named_by = from, was_case, status)], by = c("contact_name", "named_by"), all.x = TRUE)
+  p_ab_obs <- mean(sm$result == "positive", na.rm = TRUE)
+  if (sero_rg_applied) {
+    p_rg_inf <- (p_ab_obs + sero_sp_arg - 1) / (sero_se_arg + sero_sp_arg - 1)
+    asc_contacts <- mean(sm$was_case, na.rm = TRUE) / p_rg_inf
+    add_param("Surveillance", "Serosurvey RG-adjusted contact infection prevalence", round(100 * p_rg_inf, 1), NA_real_, NA_real_, "%",
+              sprintf("n=%d; crude Ab+=%.1f%%; supplied Se=%.3f, Sp=%.3f", nrow(sm), 100 * p_ab_obs, sero_se_arg, sero_sp_arg))
+    add_param("Surveillance", "Contact notification / RG-infection ratio (upper-bound context)", round(100 * asc_contacts, 1), NA_real_, NA_real_, "%",
+              "Contacts are watched more closely than general public; city-wide rho expected lower")
+  } else {
+    add_param("Surveillance", "Serosurvey crude seropositivity (no assay Se/Sp supplied)", round(100 * p_ab_obs, 1), NA_real_, NA_real_, "%",
+              sprintf("n=%d; pass --sero-se and --sero-sp for Rogan-Gladen adjustment", nrow(sm)))
+  }
+}
 
-contacts[, age_group := cut(contact_age, breaks = c(-1, 4, 14, 64, 200), labels = ages)]
-contacts[, v_lag_fc := as.numeric(date_first_contact - date_vaccination)]
-contacts[, v_c := factor(fcase(
-  is.na(date_vaccination) | v_lag_fc < 0, "unvacc",
-  v_lag_fc >= 0 & v_lag_fc <= 6, "d0_6",
-  v_lag_fc >= 7 & v_lag_fc <= 13, "d7_13",
-  v_lag_fc >= 14, "d14plus"
-), levels = c("unvacc","d0_6","d7_13","d14plus"))]
-contacts[, wk_fc := factor(floor_date(date_first_contact, "week", week_start = 1))]
-fit_ct_ve <- glm(was_case ~ v_c + age_group + ward + wk_fc, data = contacts, family = binomial())
-cc_ve <- summary(fit_ct_ve)$coefficients
-ve_ct14 <- 1 - exp(cc_ve["v_cd14plus", 1])
-ve_ct14_lo <- 1 - exp(cc_ve["v_cd14plus", 1] + 1.96 * cc_ve["v_cd14plus", 2])
-ve_ct14_hi <- 1 - exp(cc_ve["v_cd14plus", 1] - 1.96 * cc_ve["v_cd14plus", 2])
-
-add_param("Vaccination", "Causal VE >=18d post-vacc before onset (TND GLM)",
-          round(100 * ve18_est, 1), round(100 * ve18_lo, 1), round(100 * ve18_hi, 1), "%",
-          sprintf("Adjusted for day+ward+age; date_vacc>onset in unvacc ref; MH=%.1f%%", 100 * ve_mh18))
-add_param("Vaccination", "Causal VE >=14d before first contact (Contacts cohort)",
-          round(100 * ve_ct14, 1), round(100 * ve_ct14_lo, 1), round(100 * ve_ct14_hi, 1), "%", "Adjusted for week+ward+age")
-
-# 2.6 Serosurvey ascertainment context
-sm <- merge(sero, contacts[, .(contact_name = to, named_by = from, was_case, status)], by = c("contact_name", "named_by"), all.x = TRUE)
-sm <- merge(sm, co_u[, .(contact_name = case_name, case_type, date_onset)], by = "contact_name", all.x = TRUE)
-sm[, d_on_samp := as.numeric(date_sampled - date_onset)]
-emp_se <- mean(sm[case_type == "Confirmed case" & !is.na(d_on_samp) & d_on_samp >= 14]$result == "positive")
-Se <- 0.873; Sp <- 0.989
-p_ab_obs <- mean(sm$result == "positive")
-p_rg_inf <- (p_ab_obs + Sp - 1) / (Se + Sp - 1)
-asc_contacts <- mean(sm$was_case) / p_rg_inf
-add_param("Surveillance", "Serosurvey RG-adjusted contact infection prevalence", round(100 * p_rg_inf, 1), NA_real_, NA_real_, "%",
-          sprintf("n=%d; crude Ab+=%.1f%%; Se=87.3%%, Sp=98.9%%; emp Se>=14d=%.1f%%", nrow(sm), 100 * p_ab_obs, 100 * emp_se))
-add_param("Surveillance", "Contact notification / RG-infection ratio (upper-bound context)", round(100 * asc_contacts, 1), NA_real_, NA_real_, "%",
-          "Contacts are watched more closely than general public; city-wide rho expected lower")
-
-# 2.7 Alerts & Nowcast cross-check
+# 2.7 Alerts & Upstream Nowcast cross-check
 val_obs <- matrix(0, Tn, W, dimnames = list(as.character(OBS_DATES), wards))
 for (i in seq_len(nrow(alerts))) val_obs[as.character(alerts$date[i]), alerts$ward[i]] <- alerts$validated[i]
 base_days <- min(14L, Tn)
@@ -1585,6 +1531,15 @@ daily_ll[is.na(conf), conf := 0L]; daily_ll[is.na(susp), susp := 0L]
 daily_ll[, lag := as.numeric(T_CUTOFF - date)]
 daily_ll[, p_tested := cdf_ot[pmin(lag, max_rep_d) + 1L]]
 daily_ll[, nowcast_conf := conf / ((1 - miss_on_conf) * p_tested)]
+if (!is.null(nowcast_file) && file.exists(nowcast_file)) {
+  nc_in <- tryCatch(fread(nowcast_file), error = function(e) NULL)
+  if (!is.null(nc_in) && all(c("date", "nb_gam_med") %in% names(nc_in))) {
+    nc_in[, date := as.Date(date)]
+    m_nc <- match(daily_ll$date, nc_in$date)
+    ok_nc <- !is.na(m_nc) & is.finite(nc_in$nb_gam_med[m_nc])
+    daily_ll$nowcast_conf[ok_nc] <- nc_in$nb_gam_med[m_nc[ok_nc]]
+  }
+}
 daily_ll[, alerts_ex_val := city_ex_val]
 
 conf_age_obs <- matrix(0, Tn, A, dimnames = list(as.character(OBS_DATES), ages))
@@ -1998,16 +1953,8 @@ run_hindcast <- function(cutoff_date, n_draws_hc = 300L) {
   mean_inv_hc <- sum(inv_hc * N_w) / N_tot
   base_hc <- colMeans(val_obs[1:min(14L, T_hc), , drop = FALSE])
 
-  # Cutoff-sliced causal VE prior (neutral weak prior if too few >=18d vaccinated cases by cutoff_date)
+  # Neutral weak VE prior in hindcast (zero future leakage; causal VE belongs to intervention-effectiveness)
   ve_mu_hc <- log(0.65); ve_sd_hc <- 0.50
-  tnd_hc <- tnd[!is.na(date_reporting) & date_reporting <= cutoff_date]
-  if (sum(tnd_hc$y == 1L & tnd_hc$v_cat == "d18plus", na.rm = TRUE) >= 20L) {
-    fit_vh <- tryCatch(glm(y ~ v_cat + factor(date_onset) + ward + age_group, data = tnd_hc, family = binomial()), error = function(e) NULL)
-    if (!is.null(fit_vh) && "v_catd18plus" %in% rownames(summary(fit_vh)$coefficients)) {
-      cc <- summary(fit_vh)$coefficients["v_catd18plus", ]
-      if (all(is.finite(cc[1:2])) && cc[2] < 2.0) { ve_mu_hc <- cc[1]; ve_sd_hc <- cc[2] }
-    }
-  }
 
   # 1. Primary SEIRV hindcast (neutral par_init — NEVER warm-started from full-data par_map!)
   lp_hc <- make_logpost(
@@ -2105,27 +2052,6 @@ run_hindcast <- function(cutoff_date, n_draws_hc = 300L) {
     mk_bm("Spatial-Age SEIRV (Primary)", "Primary", sc_seirv),
     mk_bm("Renewal Benchmark (Empirical SI)", "Mechanistic benchmark", sc_ren)
   )
-  city_base_hc <- sum(base_hc)
-  city_ex_hc <- pmax(0, city_val_obs[1:T_hc] - city_base_hc)
-  if (run_epinow2_rt) {
-    en2_hc <- estimate_rt_epinow2(
-      city_val_obs[1:T_hc], OBS_DATES[1:T_hc], w_si, w_inc_del,
-      base_lvl = city_base_hc, fit_start_idx = fit_start_idx,
-      horizon = H_hc, B = n_draws_hc, backend = epinow2_backend_arg
-    )
-    if (!is.null(en2_hc$fc_cases_mat)) {
-      bm_rows_hc[[length(bm_rows_hc) + 1L]] <- mk_bm("EpiNow2 GP-Renewal", "Rt benchmark", score_draws(obs_hold, en2_hc$fc_cases_mat))
-    }
-  }
-  if (run_cori_rt) {
-    cori_hc <- estimate_rt_cori(
-      city_ex_hc, OBS_DATES[1:T_hc], w_si, tau = 7L,
-      shift_days = inc_shift_days, horizon = H_hc, B = n_draws_hc, obs_disp = disp_hc_r
-    )
-    if (!is.null(cori_hc$fc_cases_mat)) {
-      bm_rows_hc[[length(bm_rows_hc) + 1L]] <- mk_bm("Cori 7d Sliding-Window", "Rt benchmark", score_draws(obs_hold, cori_hc$fc_cases_mat))
-    }
-  }
   bm_rows_hc[[length(bm_rows_hc) + 1L]] <- mk_bm("Naive Flat Persistence", "Naive baseline", sc_pers)
   bm_rows_hc[[length(bm_rows_hc) + 1L]] <- mk_bm("Naive Log-Linear Extrapolation", "Naive baseline", sc_exp)
   bm_rows_hc[[length(bm_rows_hc) + 1L]] <- mk_bm("Naive Raw-Onset Trend (Delay Trap)", "Naive baseline", sc_raw)
@@ -2275,7 +2201,8 @@ obs_adm_daily <- co[case_type != "Not a case" & !is.na(date_admission), .N, by =
 obs_dth_daily <- co[case_type != "Not a case" & outcome == "died" & !is.na(date_outcome), .N, by = .(date = date_outcome)]
 
 daily_dt <- cbind(
-  data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast")),
+  data.table(date = ALL_DATES, period = ifelse(ALL_DATES <= T_CUTOFF, "Observed", "Forecast"),
+             forecast_regime = add_forecast_regime(ALL_DATES, T_CUTOFF)),
   mat_q(city_on_mat, "cases_onset"), mat_q(city_rep_mat, "cases_reporting"),
   mat_q(city_inf_mat, "infections"), mat_q(city_adm_mat, "admissions"),
   mat_q(city_beds_mat, "beds_city"), mat_q(ref_beds_mat, "beds_referral"),
@@ -2287,28 +2214,20 @@ daily_dt <- merge(daily_dt, obs_rep_daily[, .(date, obs_conf_reporting = N)], by
 daily_dt <- merge(daily_dt, obs_adm_daily[, .(date, obs_admissions = N)], by = "date", all.x = TRUE)
 daily_dt <- merge(daily_dt, obs_dth_daily[, .(date, obs_deaths = N)], by = "date", all.x = TRUE)
 setorder(daily_dt, date)
-for (nc in setdiff(names(daily_dt), c("date", "period", grep("^rt_", names(daily_dt), value = TRUE)))) daily_dt[[nc]] <- round(daily_dt[[nc]], 1)
+for (nc in setdiff(names(daily_dt), c("date", "period", "forecast_regime", grep("^rt_", names(daily_dt), value = TRUE)))) daily_dt[[nc]] <- round(daily_dt[[nc]], 1)
 for (rc in grep("^rt_", names(daily_dt), value = TRUE)) daily_dt[[rc]] <- round(daily_dt[[rc]], 3)
 fwrite(daily_dt, file.path(out_dir, "outputs", "daily_city_forecast.csv"))
 
-# Full-horizon Dual Rt Cross-Check (SEIRV NGM vs EpiNow2 GP-Renewal vs Cori 7d)
-cori_full <- if (run_cori_rt) {
-  estimate_rt_cori(pmax(0, city_val_obs - city_base_val), OBS_DATES, w_si, tau = 7L,
-                   shift_days = inc_shift_days, horizon = H_DAYS, B = 300L, obs_disp = median(exp(post_draws[, 9])))
-} else NULL
-en2_full <- if (run_epinow2_rt) {
-  estimate_rt_epinow2(city_val_obs, OBS_DATES, w_si, w_inc_del,
-                      base_lvl = city_base_val, fit_start_idx = fit_start_idx,
-                      horizon = H_DAYS, B = 300L, backend = epinow2_backend_arg)
-} else NULL
-rt_cmp_dt <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, city_rt_mat, en2_full, cori_full)
+# Historical bed-occupancy convolution validation ratio (modeled vs observed admissions)
+hist_obs_adm_tot <- sum(daily_dt[period == "Observed"]$obs_admissions, na.rm = TRUE)
+hist_mod_adm_tot <- sum(daily_dt[period == "Observed"]$admissions_med, na.rm = TRUE)
+hist_bed_obs_vs_mod_ratio <- if (hist_mod_adm_tot > 0) round(hist_obs_adm_tot / hist_mod_adm_tot, 3) else NA_real_
+
+# Internal SEIRV NGM Rt + optional upstream rt-estimation cross-check (zero inline Cori/EpiNow2!)
+rt_cmp_dt <- build_rt_comparison_dt(ALL_DATES, T_CUTOFF, city_rt_mat, upstream_rt_path = rt_file)
 fwrite(rt_cmp_dt, file.path(out_dir, "outputs", "rt_comparison.csv"))
-cat(sprintf("Rt cross-check at cut-off (%s): SEIRV NGM=%.2f | EpiNow2=%.2f [%s] | Cori 7d=%.2f [%s]\n",
-            as.character(T_CUTOFF), median(city_rt_mat[, Tn]),
-            if (!is.null(en2_full)) en2_full$latest_rt$med else NA_real_,
-            if (!is.null(en2_full)) en2_full$backend else "off",
-            if (!is.null(cori_full)) cori_full$latest_rt$med else NA_real_,
-            if (!is.null(cori_full)) cori_full$backend else "off"))
+cat(sprintf("SEIRV NGM Rt at cut-off (%s): %.2f | Upstream rt-estimation: %s\n",
+            as.character(T_CUTOFF), median(city_rt_mat[, Tn]), rt_cmp_dt$upstream_rt_source[1]))
 
 n_wks <- ceiling(H_DAYS / 7)
 wk_defs <- lapply(seq_len(n_wks), function(k) {
@@ -2438,24 +2357,23 @@ assump_t2 <- data.table(
   domain = c(
     "Data & Surveillance", "Data & Surveillance", "Natural History", "Transmission & Mixing",
     "Transmission & Mixing", "Transmission & Mixing", "Vaccination & Immunity", "Vaccination & Immunity",
-    "Ascertainment & Immunity", "Forecast Horizon & Policy", "Rt Estimation (Cori)",
-    "Rt Estimation (EpiNow2)", "Clinical Progression", "Clinical Capacity", "Statistical & Inference"
+    "Ascertainment & Immunity", "Forecast Horizon & Policy", "Upstream Rt Handoff",
+    "Clinical Progression", "Clinical Capacity", "Statistical & Inference"
   ),
   assumption = c(
-    "Partial duplicate records arise from ~5% MCAR field blanking and are resolved via 7-key union-find",
+    "Partial duplicate records arise from MCAR field blanking and are resolved via 7-key union-find",
     "Excess validated alerts track true onset incidence with constant pre-outbreak baseline and ward investigation rate",
     "Empirical serial interval and interval-censored incubation period are stationary over the outbreak",
     "Erlang-2 E/I compartments discretized at dt=0.25d (4 substeps/day) match empirical generation time",
     "Age groups mix proportionately with fitted relative susceptibility multipliers",
     "Spatial transmission blends within-ward/household retention (1 - alpha_mob) and outside mobility (alpha_mob)",
-    "Single-dose vaccination confers protection after a 14-day pre-infection (~18-day pre-onset) lag",
+    "Single-dose vaccination VE prior comes from intervention-effectiveness (--ve-file) or neutral prior (causal VE never duplicated here)",
     "Future daily vaccine supply remains fixed at the recent 7-day average, allocated proportionally by ward population",
-    "City-wide infection ascertainment rho follows Beta(7,13) prior (below watched-contact serosurvey ceiling)",
-    "No new non-pharmaceutical interventions (NPIs) or abrupt behavioral shifts occur during the forecast horizon",
-    "Cori (2013) conjugate Gamma-Poisson sliding-window Rt on excess validated alerts (non-depleting forecast)",
-    "EpiNow2-style Matern-3/2 GP on log(Rt) with empirical incubation deconvolution and future='latest'",
-    "Age-specific delay-adjusted CHR, CFR, and onset-to-admission/death distributions remain constant over horizon",
-    "Hospital bed occupancy uses clinical date_outcome as discharge proxy plus steady-state non-case bed baseline",
+    "City-wide infection ascertainment rho follows Beta(7,13) prior (below any serosurvey ceiling when --sero-se/--sero-sp supplied)",
+    "Days 1-14 are operational forecasts; Days 15+ are conditional scenarios assuming no new NPIs or abrupt behavioral shifts",
+    "Standalone Rt estimation is delegated to rt-estimation (optional --rt-file overlay alongside internal SEIRV NGM Rt)",
+    "Age-specific delay-adjusted CHR, CFR, and clinical delays come from severity-estimation (--severity-file) or standalone fallback",
+    "Hospital bed occupancy uses clinical date_outcome as discharge proxy plus steady-state non-case bed baseline (validated vs observed admissions)",
     "Joint posterior approximated via MAP + Hessian + SNIS (or RW-MH MCMC) with Negative Binomial observation noise"
   ),
   value_or_spec = c(
@@ -2465,43 +2383,40 @@ assump_t2 <- data.table(
     sprintf("dt=0.25d, Erlang-2 E (L=%.2fd) & I (D=%.2fd)", L_BASE, D_BASE),
     sprintf("A=%d age strata (%s); fitted rel_s anchored to 15-64=1.0", length(ages), paste(ages, collapse = ", ")),
     sprintf("W=%d wards; fitted alpha_mob=%.2f [95%% CrI %.2f-%.2f]", W, median(post_alpha), quantile(post_alpha, 0.025), quantile(post_alpha, 0.975)),
-    sprintf("Causal TND VE prior=%.1f%% (lag >=18d before onset); posterior VE=%.1f%% [%.1f%%-%.1f%%]",
-            100 * (1 - exp(log_or_ve18)), 100 * median(post_ve), 100 * quantile(post_ve, 0.025), 100 * quantile(post_ve, 0.975)),
+    sprintf("%s; posterior VE=%.1f%% [%.1f%%-%.1f%%]", ve_prior_src, 100 * median(post_ve), 100 * quantile(post_ve, 0.025), 100 * quantile(post_ve, 0.975)),
     sprintf("Fixed supply = %.0f doses/day (1-dose schedule) over %d-day forecast", recent_daily_supply, H_DAYS),
     sprintf("Beta(7,13) prior (mean 35%%); posterior rho=%.1f%% [%.1f%%-%.1f%%]",
             100 * median(post_rho), 100 * quantile(post_rho, 0.025), 100 * quantile(post_rho, 0.975)),
-    sprintf("Constant transmission beta over %d days beyond %s", H_DAYS, as.character(T_CUTOFF)),
-    if (!is.null(cori_full)) sprintf("%s; %s; cut-off Rt=%.2f (shifted %dd)", cori_full$prior_spec, cori_full$backend, cori_full$latest_rt$med, cori_full$shift_days) else "Disabled",
-    if (!is.null(en2_full)) sprintf("%s; %s; cut-off Rt=%.2f", en2_full$prior_spec, en2_full$backend, en2_full$latest_rt$med) else "Disabled",
-    sprintf("Onset->Death mean=%.1fd; onset->admission & LOS fitted from deduplicated linelist", fit_death$mean),
-    sprintf("Steady-state non-case beds ~%.0f; designated capacity=%d beds (%s=%d)", bg_beds_city, total_beds_cap, ref_hosp_name, ref_beds_cap),
+    sprintf("Constant transmission beta over %d days beyond %s (1-14d operational / 15+d conditional)", H_DAYS, as.character(T_CUTOFF)),
+    sprintf("SEIRV NGM cut-off Rt=%.2f | %s", median(city_rt_mat[, Tn]), rt_cmp_dt$upstream_rt_source[1]),
+    sprintf("%s; Onset->Death mean=%.1fd", if (sev_handoff_used) "Consumed severity-estimation handoff" else "Standalone fallback (run severity-estimation for full pyramid)", fit_death$mean),
+    sprintf("Steady-state non-case beds ~%.0f; designated capacity=%d beds (%s=%d); hist obs/mod adm ratio=%s", bg_beds_city, total_beds_cap, ref_hosp_name, ref_beds_cap, hist_bed_obs_vs_mod_ratio),
     sprintf("MAP conv=%d; sampler=%s; ESS=%.1f; 14d zero-leakage hindcast WIS=%.1f (95%% PI=%.0f%%)",
             opt_bfgs$convergence, sampler_used, ess_val, hc14$wis, hc14$cov95)
   ),
   basis = c(
     "Empirical", "Empirical", "Empirical", "Structural", "Structural", "Empirical",
-    "Empirical", "Operational", "Prior", "Operational", "Structural", "Structural",
-    "Empirical", "Operational", "Structural"
+    if (!is.null(ve_file)) "Empirical" else "Prior", "Operational", "Prior", "Operational", "Structural",
+    if (sev_handoff_used) "Empirical" else "Fallback", "Operational", "Structural"
   ),
   sensitivity_or_check = c(
-    "Verified against exact unique() and hackathon brief count",
-    "Cross-checked via reporting-triangle nowcast and ward investigation-rate adjustment",
+    "Verified against exact unique() in run_metadata.csv",
+    "Cross-checked via upstream nowcasting (--nowcast-file) and ward investigation-rate adjustment",
     "Generation-time sensitivity scenario tested in sensitivity_and_scenarios.csv",
     "Verified dt=0.25d vs dt=0.5d (+32% GT stretching bug eliminated)",
     "Checked empirical contact-by-age shares vs population shares",
-    "Fitted jointly via likelihood; 14d ward Spearman > 0.90 vs naive uniform allocation",
-    "Verified lag profile across 0-25+d bins (fig4 Panel B) + 0x/2x/targeted scenarios",
-    "Policy scenarios tested: 0x (no vacc), 1x (current), 2x supply, and hotspot targeting",
+    "Fitted jointly via likelihood; 14d ward Spearman evaluated vs naive uniform allocation",
+    "Policy scenarios tested: 0x (no vacc), 1x (current), 2x supply",
+    "Policy scenarios tested: 0x (no vacc), 1x (current), 2x supply",
     "Sensitivity grid tested at fixed rho = 20%, 35%, 55% in sensitivity_and_scenarios.csv",
-    "Untested -- future NPIs or behavioral shifts cannot be inferred from historical alerts",
-    "Cross-checked in rt_comparison.csv and scored on 14d & 7d hindcasts in forecast_benchmarks.csv",
-    "Cross-checked in rt_comparison.csv and scored on 14d & 7d hindcasts in forecast_benchmarks.csv",
-    "Cross-checked against IPW Aalen-Johansen and cumulative blanking-adjusted deaths",
-    "Untested against physical hospital census -- flagged for live bed-return check",
+    "forecast_regime column separates Days 1-14 operational forecasts from Days 15+ conditional scenarios",
+    "Zero inline Cori/EpiNow2 duplication; optional rt-estimation overlay in rt_comparison.csv",
+    "Cross-check full clinical pyramid via severity-estimation skill",
+    "Historical admissions ratio checked; live bed-return check flagged for human review",
     "Zero-leakage 14d & 7d hindcasts beat all 3 naive baselines on WIS & MAE"
   ),
   impact_if_violated = c(
-    "Inflates case counts by ~2-3% if duplicates remain unmerged",
+    "Inflates case counts if duplicates remain unmerged",
     "Biases apparent growth rate if alert investigation drops during peak surge",
     "Shifts R0 and peak timing if pathogen generation time changes",
     "Distorts R0-to-growth mapping if compartment shape is far from Erlang-2",
@@ -2511,8 +2426,7 @@ assump_t2 <- data.table(
     "Alters averted cases/deaths if vaccine supply scales up or stalls",
     "Dominates peak-height and true infection uncertainty (lower rho = earlier peak)",
     "Overestimates peak height and total 4-week burden if NPIs or behavior change reduce beta",
-    "Lags turning points by ~tau/2 + incubation; non-depleting forecast overshoots near herd immunity",
-    "Non-depleting future='latest' overshoots multi-week horizon when susceptibles deplete rapidly",
+    "Internal NGM Rt reflects compartmental assumptions; cross-check against rt-estimation",
     "Underestimates deaths if hospital overload raises HFR during surge",
     "Physical bed occupancy may differ from clinical date_outcome proxy if discharge lags recovery",
     "Tail intervals may be slightly narrow if posterior is strongly skewed"
@@ -2520,27 +2434,29 @@ assump_t2 <- data.table(
   reviewer_check = c(
     "Confirm deduplication count aligns with surveillance team master linelist",
     "Monitor daily ward alert investigation rates for saturation during peak surge",
-    "Re-estimate SI/incubation if new contact-tracing clusters emerge",
+    "Re-estimate SI/incubation via delay-distribution if new contact clusters emerge",
     "No action needed unless pathogen biology changes",
     "Review age-group forecasts if school closures are implemented",
     "Verify top-12 hotspot wards against field epi reports (small wards <10k pop cautiously)",
-    "Confirm 1-dose vs 2-dose policy and vaccine cold-chain efficacy with immunization team",
+    "Supply --ve-file from intervention-effectiveness and confirm 1-dose vs 2-dose policy",
     "Update --vaccinations or policy scenario if Ministry of Health alters daily supply",
     "Present 20%-55% rho sensitivity band alongside headline projections",
-    "Re-run immediately if NPIs, movement restrictions, or school closures are announced",
-    "Use Cori 7d for transparent real-time trend checks; note lag vs EpiNow2/SEIRV",
-    "Note backend (native EpiNow2 Stan vs R Laplace fallback) and non-depleting multi-week caveat",
-    "Re-check HFR if designated outbreak beds exceed 100% occupancy",
+    "Communicate Days 15+ strictly as conditional scenarios; re-run if NPIs change",
+    "Run rt-estimation and pass --rt-file for independent Rt cross-check",
+    "Run severity-estimation and pass --severity-file for full clinical severity audit",
     "Verify current modeled bed occupancy against live daily hospital bed returns before release",
     "Check 14d hindcast WIS, 95% PI coverage, and modeling_audit_summary.csv (12/12 gates)"
   ),
   status = c(
     "Verified", "Cross-Checked", "Sensitivity-Tested", "Verified", "Cross-Checked", "Verified",
-    "Sensitivity-Tested", "Sensitivity-Tested", "Sensitivity-Tested", "Requires-Human-Review",
-    "Cross-Checked", "Cross-Checked", "Cross-Checked", "Requires-Human-Review", "Verified"
+    if (!is.null(ve_file)) "Cross-Checked" else "Requires-Human-Review",
+    "Sensitivity-Tested", "Sensitivity-Tested", "Requires-Human-Review",
+    if (!is.null(rt_file)) "Cross-Checked" else "Requires-Human-Review",
+    if (sev_handoff_used) "Cross-Checked" else "Requires-Human-Review",
+    "Requires-Human-Review", "Verified"
   )
 )
-write_assumptions_register(assump_t2, out_dir, "Modeling Assumptions Register — Outbreak Forecast (Tier 2 SEIRV)",
+write_assumptions_register(assump_t2, out_dir, "Modeling Assumptions Register — Forecasting (Tier 2 SEIRV)",
                            c(cutoff = as.character(T_CUTOFF), tier = tier_label))
 
 meta_dt <- data.table(
@@ -2549,11 +2465,11 @@ meta_dt <- data.table(
   raw_rows = n_raw, merged_rows = total_merged, dedup_rows = n_dedup,
   confirmed = n_conf, suspected = n_susp, not_a_case = n_not, deaths_not_ruled_out = n_deaths,
   map_converged = opt_bfgs$convergence, sampler = sampler_used, ess = round(ess_val, 1),
-  cori_backend = if (!is.null(cori_full)) cori_full$backend else "None",
-  epinow2_backend = if (!is.null(en2_full)) en2_full$backend else "None",
+  upstream_rt_source = rt_cmp_dt$upstream_rt_source[1],
+  ve_prior_source = ve_prior_src,
+  severity_handoff_used = sev_handoff_used,
+  hist_bed_obs_vs_mod_ratio = hist_bed_obs_vs_mod_ratio,
   rt_cutoff_primary = round(median(city_rt_mat[, Tn]), 3),
-  rt_cutoff_epinow2 = if (!is.null(en2_full)) round(en2_full$latest_rt$med, 3) else NA_real_,
-  rt_cutoff_cori    = if (!is.null(cori_full)) round(cori_full$latest_rt$med, 3) else NA_real_,
   cutoff_pred_cases = round(cutoff_pred_c, 1), cutoff_obs_cases = round(cutoff_obs_c, 1),
   cum_pred_deaths = round(cum_pred_dth, 1), cum_adj_obs_deaths = round(cum_adj_obs_dth, 1),
   hc14_mape = round(hc14$mape, 2), hc14_cov95 = round(hc14$cov95, 1),
@@ -2607,21 +2523,20 @@ p1a <- ggplot(daily_dt[date >= plot_start], aes(x = date)) +
 p1b <- ggplot(rt_cmp_dt[date >= plot_start], aes(x = date)) +
   geom_hline(yintercept = 1.0, linetype = "dotted", color = "#C0392B", linewidth = 0.8) +
   geom_ribbon(aes(ymin = primary_rt_lo95, ymax = primary_rt_hi95), fill = "#8E44AD", alpha = 0.18, na.rm = TRUE) +
-  geom_ribbon(data = rt_cmp_dt[date >= plot_start & period == "Observed"],
-              aes(ymin = epinow2_rt_lo95, ymax = epinow2_rt_hi95), fill = "#16A085", alpha = 0.18, na.rm = TRUE) +
   geom_line(aes(y = primary_rt_med, color = "SEIRV NGM Rt (95% CrI)"), linewidth = 1.05, na.rm = TRUE) +
-  geom_line(data = rt_cmp_dt[date >= plot_start & period == "Observed"],
-            aes(y = epinow2_rt_med, color = "EpiNow2 GP-Renewal Rt (95% CrI)"), linewidth = 0.95, linetype = "dashed", na.rm = TRUE) +
-  geom_line(data = rt_cmp_dt[date >= plot_start & period == "Observed"],
-            aes(y = cori_rt_shifted_med, color = "Cori 7d Rt (delay-shifted)"), linewidth = 0.9, linetype = "dotted", na.rm = TRUE) +
   geom_vline(xintercept = T_CUTOFF, linetype = "dashed", color = "grey25", linewidth = 0.7) +
-  scale_color_manual(values = c("SEIRV NGM Rt (95% CrI)" = "#5B2C6F",
-                                "EpiNow2 GP-Renewal Rt (95% CrI)" = "#117864",
-                                "Cori 7d Rt (delay-shifted)" = "#D35400")) +
+  scale_color_manual(values = c("SEIRV NGM Rt (95% CrI)" = "#5B2C6F", "Upstream rt-estimation" = "#117864")) +
   scale_x_date(date_breaks = "1 week", date_labels = "%d %b") +
-  labs(title = "B. Effective Reproduction Number (Rt): SEIRV NGM vs EpiNow2 vs Cori (7d)",
-       subtitle = "Observed cross-check across 3 independent Rt frameworks; SEIRV projects susceptible depletion + vaccination",
+  labs(title = "B. Effective Reproduction Number (Rt): SEIRV NGM Trajectory",
+       subtitle = "Internal mechanistic NGM Rt (pass --rt-file from rt-estimation for independent overlay)",
        x = "Date", y = "Effective Rt") + theme_epi()
+if (any(is.finite(rt_cmp_dt$upstream_rt_med))) {
+  p1b <- p1b +
+    geom_ribbon(data = rt_cmp_dt[date >= plot_start & is.finite(upstream_rt_lo95)],
+                aes(ymin = upstream_rt_lo95, ymax = upstream_rt_hi95), fill = "#16A085", alpha = 0.18, na.rm = TRUE) +
+    geom_line(data = rt_cmp_dt[date >= plot_start & is.finite(upstream_rt_med)],
+              aes(y = upstream_rt_med, color = "Upstream rt-estimation"), linewidth = 0.95, linetype = "dashed", na.rm = TRUE)
+}
 
 png(file.path(out_dir, "figures", "fig1_city_forecast_cases_rt.png"), width = 10, height = 8.2, units = "in", res = 300)
 grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 1, heights = unit(c(0.62, 0.38), "null"))))
@@ -2717,14 +2632,11 @@ p4a <- ggplot(hc14$df[date >= (T_CUTOFF - 34L)], aes(x = date)) +
        subtitle = sprintf("MAPE=%.1f%%, Bias=%+.1f%%, 95%% PI coverage=%.0f%%", hc14$mape, hc14$bias, hc14$cov95),
        x = NULL, y = "Daily excess validated") + theme_epi()
 
-ve_lag_dt[, lag_label := factor(lag_bin, levels = c("d0_11","d12_13","d14_15","d16_17","d18_19","d20_24","d25p"),
-                                labels = c("0-11d","12-13d","14-15d","16-17d","18-19d","20-24d","25+d"))]
-p4b <- ggplot(ve_lag_dt, aes(x = lag_label, y = 100 * ve)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "grey45") +
-  geom_errorbar(aes(ymin = 100 * pmax(ve_lo, -1), ymax = 100 * ve_hi), width = 0.2, color = "#2E86C1") +
-  geom_point(size = 2.8, color = "#1B4F72") +
-  labs(title = "B. Causal TND Vaccine Effectiveness by Days Before Onset",
-       subtitle = "Protection emerges ~16-18d before onset (~14d before infection)", x = "Days from vaccination to onset", y = "VE (%)") + theme_epi()
+p4b <- ggplot(hc14$benchmarks, aes(x = reorder(model, -wis), y = wis, fill = model_type)) +
+  geom_col(width = 0.65, alpha = 0.88) + coord_flip() +
+  scale_fill_brewer(palette = "Dark2") +
+  labs(title = "B. 14-Day Hindcast WIS vs Naive Baselines (Lower is Better)",
+       subtitle = "Strict zero-leakage out-of-sample probabilistic skill", x = NULL, y = "Weighted Interval Score (WIS)") + theme_epi()
 
 scen_plot <- scen_dt[group %in% c("Primary", "Benchmark", "Ascertainment sensitivity", "Vaccination policy")]
 scen_plot[, scen_short := factor(scenario, levels = rev(scenario))]

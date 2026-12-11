@@ -67,3 +67,12 @@ Also `_extraction_log.csv` in `extracted_files/` (one line per file per run), th
 - A "possible rename" is a guess from identical headers. A person must confirm it.
 - The script is written by a model. The conformance checks catch the common errors, not all of them.
 - **Before the CSVs are used downstream, a person must review** every warning and error in the advisory, especially dropped sheets or columns, falling row counts and hidden sheets.
+
+
+## Assumptions Checklist
+Record all extraction assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `_extraction_advisory.md` and verify:
+- [ ] **Cached formula values (`origin: Data-dictated`)**: Saved Excel formula values reflect intended outputs; formulas are not recalculated during extraction (`handling: Limitation`).
+- [ ] **Excel serial date epoch (`origin: Data-dictated`)**: Workbook date serial epoch (`1899-12-30` vs `1904`) verified against sample dates (`handling: Sensitivity`).
+- [ ] **Header row & sheet structure (`origin: Data-dictated`)**: Row 1 contains column headers across every sheet and no merged/multi-row headers silently shifted columns (`handling: Sensitivity`).
+- [ ] **Zero silent cleaning (`origin: Analyst choice`)**: No value standardisation, imputation, or row drops occurred during extraction (`handling: Sensitivity`).
+- [ ] **Sheet-rename heuristic (`origin: Analyst choice`)**: Matching headers across extracts flagged as possible sheet renames are confirmed by a reviewer (`handling: Limitation`).

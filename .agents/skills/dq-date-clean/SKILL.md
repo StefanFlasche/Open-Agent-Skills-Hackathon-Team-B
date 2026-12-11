@@ -87,3 +87,11 @@ All in `outputs/04_clean_dates/`:
 - Clearing corrupted dates (such as batch-entry heap conflicts or compound order conflicts) increases missingness in `<col>__clean` rather than fabricating values; downstream analyses must report completeness on `<col>__clean`.
 - Non-conflicting rows on a detected heap day (`on_heap_day_unverified`) retain their value under `scope: "conflict_only"` with a caveat in `residual_caveats`; a reviewer must decide whether sensitivity analyses should exclude that day.
 - This skill cleans date columns only (not categorical spellings, numeric units, or duplicate records); join `cleaned_dates_<sheet>.csv` back by `excel_row` before deduplication so duplicate-row merging can further recover missing cleaned dates.
+
+
+## Assumptions Checklist
+Record all date-cleaning assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `date_cleaning_plan.json` / report and verify:
+- [ ] **Deterministic rule ordering (`origin: Analyst choice`)**: Clearing heap conflicts before testing day/month swaps avoids falsely "repairing" batch-entry corruption (`handling: Sensitivity`).
+- [ ] **Swap vs corruption (`origin: Analyst choice`)**: Swapping `DD`/`MM` is only applied when the swapped date satisfies all chronological and range constraints (`handling: Bias-Analysis`).
+- [ ] **Induced missingness (`origin: Data-dictated`)**: Clearing unresolvable corrupt dates increases missingness, which downstream models must treat explicitly (MCAR/MAR audit) rather than ignore (`handling: Limitation`).
+- [ ] **Zero imputation (`origin: Operational`)**: Missing or cleared dates are never imputed; `<col>__raw` remains bit-for-bit intact (`handling: Sensitivity`).

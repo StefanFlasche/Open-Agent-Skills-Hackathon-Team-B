@@ -51,12 +51,12 @@ Summarize referral hospital vs local hospital HFR (unadjusted and age/sex-adjust
 
 ---
 
-## 4. Risk Factors, Vaccine Protection & Death Reconciliation
+## 4. Clinical Risk Factors, Handoff & Death Reconciliation
 
 Sources: [severity_stratified_risk_factors.csv](outputs/severity_stratified_risk_factors.csv) | [non_case_and_suspected_deaths_reconciliation.csv](outputs/non_case_and_suspected_deaths_reconciliation.csv) | [ifr_ihr_sensitivity.csv](outputs/ifr_ihr_sensitivity.csv)
 
 - **Sex, health zone & calendar time**: Report adjusted CHR ORs and CFR RRs with 95% CIs and p-values.
-- **Causal VE against severe disease**: Report Hospitalized TND VE ($\ge 18$d before onset) and conditional severity given confirmed case.
+- **Downstream handoff & VE boundary**: Export `outputs/severity_handoff.json` for `forecasting --severity-file`. Causal vaccine effectiveness against hospitalized disease belongs to `intervention-effectiveness` (never embedded here).
 - **Death reconciliation**: Reconcile confirmed + suspected deaths in the deduplicated line list, and document deaths among "Not a case" records separately so background mortality is never mixed into outbreak CFR.
 
 ![Clinical Progression Delays, Risk Factors, and IFR/IHR Sensitivity](figures/fig3_clinical_delays_and_risk_factors.png)

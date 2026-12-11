@@ -1,13 +1,15 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Format-Agnostic Real-Time Outbreak Nowcasting Pipeline (Skill: outbreak-nowcast)
+# Format-Agnostic Real-Time Outbreak Nowcasting Pipeline (Skill: nowcasting)
 # Multi-framework reporting-triangle nowcasting:
 #   1. Primary: Penalized Negative Binomial GAM (mgcv::gam REML; NobBS/epinowcast-style)
 #   2. Independent Benchmark: Empirical Mack Chain-Ladder (baselinenowcast-style)
 #   3. Optional Cross-Check: Un-truncated validated alerts (when alerts table exists)
 #   4. Strictly zero-leakage retrospective validation vs 3 naive baselines
-#   5. Dual real-time Rt cross-check (Cori 2013 + EpiNow2 GP-Renewal) on nowcast vs raw onset
-#   6. Persistent Modeling Assumptions Register (outputs/modeling_assumptions.csv + .md)
+#   5. Full correlated joint posterior draw handoff (outputs/nowcast_draws.csv) +
+#      9-quantile grid (q01..q99) for downstream rt-estimation and forecasting
+#      (ZERO embedded Rt estimation — delegate Rt strictly to rt-estimation!)
+#   6. Persistent 12-column Modeling Assumptions Register (outputs/modeling_assumptions.csv + .md)
 # Privacy guardrail: Aggregates only. Zero personal identifiers ever exported.
 # ==============================================================================
 
@@ -28,7 +30,6 @@ cmd_args <- commandArgs(trailingOnly = FALSE)
 script_file <- sub("^--file=", "", cmd_args[grep("^--file=", cmd_args)])
 script_dir <- if (length(script_file) >= 1L) dirname(normalizePath(script_file[1])) else "."
 source(file.path(script_dir, "load_surveillance_data.R"))
-source(file.path(script_dir, "estimate_rt_methods.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 get_arg <- function(flag, default = NULL) {
@@ -40,17 +41,12 @@ data_path  <- get_arg("--input")
 out_dir    <- get_arg("--output-dir", "outputs/nowcast")
 cutoff_arg <- get_arg("--cutoff", NULL)
 max_del_arg <- tolower(get_arg("--max-delay", "auto"))
-rt_methods_arg <- tolower(get_arg("--rt-methods", "both"))
-epinow2_backend_arg <- tolower(get_arg("--epinow2-backend", "auto"))
 seed_val   <- as.integer(get_arg("--seed", "20260429"))
 set.seed(seed_val)
-run_cori_rt    <- rt_methods_arg %in% c("both", "cori")
-run_epinow2_rt <- rt_methods_arg %in% c("both", "epinow2")
 
 table_overrides <- list(
   linelist = get_arg("--linelist"),
-  alerts   = get_arg("--alerts"),
-  contacts = get_arg("--contacts")
+  alerts   = get_arg("--alerts")
 )
 
 dir.create(file.path(out_dir, "outputs"), recursive = TRUE, showWarnings = FALSE)
@@ -64,13 +60,12 @@ loaded <- load_surveillance_data(
   input_path      = data_path,
   table_overrides = table_overrides,
   required_tables = c("linelist"),
-  optional_tables = c("alerts", "contacts"),
+  optional_tables = c("alerts"),
   verbose         = TRUE
 )
 data_path <- loaded$input_label
 ll_raw    <- copy(loaded$tables$linelist)
 alerts    <- loaded$tables$alerts
-contacts  <- loaded$tables$contacts
 
 if (!("date_onset" %in% names(ll_raw)) || !("date_reporting" %in% names(ll_raw))) {
   stop("Linelist must contain both date_onset and date_reporting columns for reporting-triangle nowcasting.")
@@ -150,7 +145,6 @@ n_dedup <- nrow(ll)
 has_ct     <- "case_type" %in% names(ll) && any(!is.na(ll$case_type))
 has_susp   <- has_ct && any(grepl("Suspected", ll$case_type, ignore.case = TRUE))
 has_al     <- !is.null(alerts) && nrow(alerts) > 0L
-has_ct_tbl <- !is.null(contacts) && nrow(contacts) > 0L
 region_col <- if ("health_zone" %in% names(ll) && length(unique(na.omit(ll$health_zone))) >= 2L) {
   "health_zone"
 } else if ("ward" %in% names(ll) && length(unique(na.omit(ll$ward))) >= 2L) {
@@ -191,11 +185,13 @@ D_MAX <- if (max_del_arg == "auto") {
   as.integer(max_del_arg)
 }
 T_START <- min(valid_del$date_onset, na.rm = TRUE)
+mature_del <- valid_del[date_onset <= (T_CUTOFF - D_MAX)]
+pct_beyond_dmax <- if (nrow(mature_del) > 0L) round(100 * mean(mature_del$delay > D_MAX), 2) else 0
 
 tier_label <- if (n_regions > 1L) {
-  sprintf("Tier 2: Multi-Method Reporting-Triangle Nowcast (NB-GAM + Chain-Ladder + Dual Rt + %d regions)", n_regions)
+  sprintf("Tier 2: Multi-Method Reporting-Triangle Nowcast (NB-GAM + Chain-Ladder + %d regions)", n_regions)
 } else {
-  "Tier 1: Aggregate Multi-Method Reporting-Triangle Nowcast (NB-GAM + Chain-Ladder + Dual Rt)"
+  "Tier 1: Aggregate Multi-Method Reporting-Triangle Nowcast (NB-GAM + Chain-Ladder)"
 }
 pars_reason <- if (n_regions > 1L) {
   sprintf("Linelist has %d regions (%s), pending_tests=%s, blanking=%s, alerts=%s: NB-GAM + Chain-Ladder + regional trend disaggregation.",
@@ -533,7 +529,7 @@ if (has_al) {
   }
 }
 
-# Export daily_nowcast.csv
+# Export daily_nowcast.csv (with 9-quantile grid + completeness_cdf) and nowcast_draws.csv
 q_df <- function(m, pref) {
   d <- data.table(
     med = round(apply(m, 2, median), 1), lo50 = round(apply(m, 2, quantile, 0.25), 1),
@@ -542,19 +538,29 @@ q_df <- function(m, pref) {
   )
   setnames(d, paste0(pref, "_", names(d))); d
 }
+q9_df <- function(m, pref) {
+  probs <- c(0.01, 0.025, 0.05, 0.25, 0.50, 0.75, 0.95, 0.975, 0.99)
+  nms   <- c("q01", "q025", "q05", "q25", "q50", "q75", "q95", "q975", "q99")
+  cols  <- lapply(probs, function(p) round(apply(m, 2, quantile, p), 1))
+  names(cols) <- paste0(pref, "_", nms)
+  as.data.table(cols)
+}
 days_ago <- as.integer(T_CUTOFF - nc_full$dates)
-pct_rep_comp <- round(100 * nc_full$delay_tbl$emp_cdf[pmin(D_MAX, days_ago) + 1L], 1)
+comp_cdf_vec <- round(nc_full$delay_tbl$emp_cdf[pmin(D_MAX, days_ago) + 1L], 4)
+pct_rep_comp <- round(100 * comp_cdf_vec, 1)
 
 daily_nc <- cbind(
   data.table(
     date = nc_full$dates,
     days_before_cutoff = days_ago,
     is_incomplete_window = (days_ago < D_MAX),
+    completeness_cdf = comp_cdf_vec,
     pct_reported_complete = pct_rep_comp,
     observed_raw_onset = nc_full$raw_obs,
     pending_suspected_onset = nc_full$susp_obs
   ),
   q_df(nc_full$gam_adj_mat, "nb_gam"),
+  q9_df(nc_full$gam_adj_mat, "nb_gam"),
   q_df(nc_full$cl_adj_mat, "chain_ladder"),
   data.table(
     nb_gam_triangle_med = round(apply(nc_full$gam_tri_mat, 2, median), 1),
@@ -562,6 +568,17 @@ daily_nc <- cbind(
   )
 )
 fwrite(daily_nc, file.path(out_dir, "outputs", "daily_nowcast.csv"))
+
+# Export full correlated joint posterior draws for rt-estimation & forecasting
+B_exp <- nrow(nc_full$gam_adj_mat)
+T_exp <- ncol(nc_full$gam_adj_mat)
+draws_nc_dt <- data.table(
+  draw_id = rep(seq_len(B_exp), each = T_exp),
+  reference_date = rep(as.character(nc_full$dates), times = B_exp),
+  count = round(as.vector(t(pmax(0, nc_full$gam_adj_mat))), 2)
+)
+fwrite(draws_nc_dt, file.path(out_dir, "outputs", "nowcast_draws.csv"))
+cat(sprintf("Exported %d correlated joint nowcast draws x %d dates -> outputs/nowcast_draws.csv (for rt-estimation / forecasting)\n", B_exp, T_exp))
 
 # Cross-framework agreement on recent 7-day incomplete window
 inc7 <- daily_nc[days_before_cutoff <= 6L]
@@ -638,67 +655,10 @@ cat(sprintf("Retrospective validation (%s, 10d window): NB-GAM WIS=%.1f vs Raw O
             p_ev1$eval_cutoff, p_ev1$wis, r_ev1$wis, p_ev1$rel_wis_vs_raw_onset, p_ev1$bias_pct, r_ev1$bias_pct, p_ev1$cov95_pct))
 
 cat("\n======================================================================\n")
-cat("SECTION 4: DUAL REAL-TIME Rt (CORI + EPINOW2) ON NOWCAST VS RAW ONSET\n")
+cat("SECTION 4: REGIONAL DISAGGREGATION, SENSITIVITY & ASSUMPTIONS REGISTER\n")
 cat("======================================================================\n")
-
-# Serial interval (empirical from contacts if available, else respiratory Gamma prior)
-si_max <- 10L
-w_si <- dgamma(seq_len(si_max), shape = 2.8, rate = 2.8 / 3.0); w_si <- w_si / sum(w_si)
-si_src <- "Literature respiratory prior (Gamma mean=3.0d, SD=1.8d)"
-if (has_ct_tbl && all(c("from", "to", "was_case") %in% names(contacts)) && "case_name" %in% names(ll)) {
-  cc_on <- ll[!is.na(case_name) & !is.na(date_onset), .(date_onset = date_onset[1L]), by = case_name]
-  ct_pos <- contacts[as.logical(was_case) == TRUE]
-  if (nrow(ct_pos) >= 20L) {
-    m1 <- merge(ct_pos, cc_on, by.x = "from", by.y = "case_name")
-    setnames(m1, "date_onset", "on_from")
-    m2 <- merge(m1, cc_on, by.x = "to", by.y = "case_name")
-    setnames(m2, "date_onset", "on_to")
-    m2[, si := as.integer(on_to - on_from)]
-    m2 <- m2[si >= 1L & si <= 14L & on_from <= (T_CUTOFF - 16L)]
-    if (nrow(m2) >= 20L) {
-      si_tab <- tabulate(pmin(m2$si, si_max), nbins = si_max)
-      w_si <- si_tab / sum(si_tab)
-      si_src <- sprintf("Empirical contact pairs (n=%d, mean=%.2fd, SD=%.2fd)", nrow(m2), mean(m2$si), sd(m2$si))
-    }
-  }
-}
-
-w_inc_nc <- dgamma(0:12, shape = (3.5 / 1.5)^2, rate = 3.5 / (1.5^2)); w_inc_nc[1] <- 0.02; w_inc_nc <- w_inc_nc / sum(w_inc_nc)
-nc_med_series <- daily_nc$nb_gam_med
-fit_start_nc <- max(1L, which(nc_med_series >= max(2, 0.01 * max(nc_med_series)))[1L])
-if (is.na(fit_start_nc) || fit_start_nc > nrow(daily_nc) - 10L) fit_start_nc <- 1L
-
-cori_nc <- if (run_cori_rt) estimate_rt_cori(nc_med_series, daily_nc$date, w_si, tau = 7L, shift_days = 3L, horizon = 0L, B = 300L) else NULL
-en2_nc  <- if (run_epinow2_rt) estimate_rt_epinow2(nc_med_series, daily_nc$date, w_si, w_inc_nc, base_lvl = 0, fit_start_idx = fit_start_nc, horizon = 0L, B = 300L, backend = epinow2_backend_arg) else NULL
-cori_raw <- estimate_rt_cori(daily_nc$observed_raw_onset, daily_nc$date, w_si, tau = 7L, shift_days = 0L, horizon = 0L, B = 300L)
-
-rt_cmp_nc <- data.table(
-  date = daily_nc$date,
-  period = "Observed",
-  primary_rt_med = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_med else NA_real_,
-  primary_rt_lo95 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_lo95 else NA_real_,
-  primary_rt_hi95 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_hi95 else NA_real_,
-  epinow2_rt_med = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_med else NA_real_,
-  epinow2_rt_lo50 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_lo50 else NA_real_,
-  epinow2_rt_hi50 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_hi50 else NA_real_,
-  epinow2_rt_lo95 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_lo95 else NA_real_,
-  epinow2_rt_hi95 = if (!is.null(en2_nc)) en2_nc$table$epinow2_rt_hi95 else NA_real_,
-  cori_rt_med = if (!is.null(cori_nc)) cori_nc$table$cori_rt_med else NA_real_,
-  cori_rt_lo50 = if (!is.null(cori_nc)) cori_nc$table$cori_rt_lo50 else NA_real_,
-  cori_rt_hi50 = if (!is.null(cori_nc)) cori_nc$table$cori_rt_hi50 else NA_real_,
-  cori_rt_lo95 = if (!is.null(cori_nc)) cori_nc$table$cori_rt_lo95 else NA_real_,
-  cori_rt_hi95 = if (!is.null(cori_nc)) cori_nc$table$cori_rt_hi95 else NA_real_,
-  cori_rt_shifted_med = if (!is.null(cori_nc)) cori_nc$table$cori_rt_shifted_med else NA_real_,
-  naive_raw_cori_rt_med = cori_raw$table$cori_rt_med,
-  epinow2_backend = if (!is.null(en2_nc)) en2_nc$backend else "Not run",
-  cori_backend = if (!is.null(cori_nc)) cori_nc$backend else "Not run"
-)
-fwrite(rt_cmp_nc, file.path(out_dir, "outputs", "rt_comparison.csv"))
-cat(sprintf("Real-time Rt at cut-off (%s): EpiNow2(nowcast)=%.2f | Cori 7d(nowcast)=%.2f | Naive Cori(raw onset)=%.2f [false delay crash!]\n",
-            as.character(T_CUTOFF),
-            if (!is.null(en2_nc)) en2_nc$latest_rt$med else NA_real_,
-            if (!is.null(cori_nc)) cori_nc$latest_rt$med else NA_real_,
-            cori_raw$latest_rt$med))
+cat("Note: Reproduction number (Rt) estimation is strictly delegated to the rt-estimation skill\n")
+cat("      consuming outputs/nowcast_draws.csv (full correlated posterior draws).\n")
 
 # Regional disaggregation (when n_regions > 1)
 reg_dt <- NULL
@@ -773,42 +733,46 @@ fwrite(sens_dt, file.path(out_dir, "outputs", "sensitivity_and_scenarios.csv"))
 choices_nc <- data.table(
   choice_id = sprintf("MC%02d", 1:6),
   category = c("Parsimony / Model tier", "Primary nowcast model", "Independent cross-check",
-               "Pending-test & blanking handling", "Validation hygiene", "Real-time Rt cross-check"),
+               "Pending-test & blanking handling", "Validation hygiene", "Downstream Joint-Draw Handoff"),
   decision = c(
     paste("Selected", tier_label),
     "Penalized Negative Binomial GAM (mgcv::gam REML) on strictly finalized triangle cells",
     "Empirical Mack Chain-Ladder (baselinenowcast-style) + un-truncated alerts check",
     sprintf("Exclude unfinalized test-pending reporting days (>%s) from delay fit; apply MCAR date-blanking factor %.3f", as.character(nc_full$T_final), nc_full$f_blank),
     "Zero-leakage retrospective validation at T_cutoff-14d & T_cutoff-10d vs 3 naive baselines",
-    sprintf("Run BOTH EpiNow2 (%s) and Cori 7d (%s) on nowcasted onset vs naive raw-onset Cori",
-            if (!is.null(en2_nc)) en2_nc$backend else "off", if (!is.null(cori_nc)) cori_nc$backend else "off")
+    sprintf("Export %d correlated joint posterior draws (outputs/nowcast_draws.csv) + 9-quantile grid; delegate Rt strictly to rt-estimation", B_exp)
   ),
   rationale = c(
     pars_reason,
     "Jointly estimates smooth epidemic trend, non-parametric reporting delay, day-of-week effect, and NB overdispersion.",
     "Non-parametric delay-ratio benchmark independent of spline smoothness assumptions.",
-    "Prevents lab-test backlog on the final 1-2 reporting days and ~5% date blanking from biasing the delay distribution.",
+    "Prevents lab-test backlog on the final 1-2 reporting days and date blanking from biasing the delay distribution.",
     "Evaluates genuine out-of-sample nowcast skill strictly censoring records with date_reporting > T_eval.",
-    "Demonstrates that nowcasting prevents the false Rt < 1.0 crash caused by reporting delay."
+    "Propagating correlated draws prevents right-edge variance collapse in downstream Rt and forecasting models."
   ),
   alternatives_considered = c(
     "Hardcoded multi-region model regardless of data", "Bayesian Stan epinowcast (requires CmdStan); Poisson GLM",
     "Static historical delay PMF only", "Ignoring suspected pending tests or blanked dates",
-    "In-sample triangle fit only", "Cori on raw unadjusted onset (severely downward biased)"
+    "In-sample triangle fit only", "Passing point median nowcast into embedded Rt (rejected: collapses uncertainty)"
   ),
-  evidence_type = c("Parsimony", "Empirical", "Cross-Check", "Empirical", "Structural", "Cross-Check"),
+  evidence_type = c("Parsimony", "Empirical", "Cross-Check", "Empirical", "Structural", "Structural"),
   sensitivity_tested = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE)
 )
 fwrite(choices_nc, file.path(out_dir, "outputs", "modeling_choices.csv"))
 
-# Persistent Modeling Assumptions Register (outputs/modeling_assumptions.csv + modeling_assumptions.md)
+# Persistent 12-Column Modeling Assumptions Register (outputs/modeling_assumptions.csv + modeling_assumptions.md)
 assump_nc <- data.table(
   assumption_id = sprintf("N%02d", 1:10),
   domain = c(
     "Data & Deduplication", "Reporting Delay Stationarity", "Max Delay Truncation",
     "Pending Lab Tests", "Date Blanking (MCAR)", "Primary NB-GAM Structure",
-    "Chain-Ladder Independence", "Alerts Cross-Check", "Real-Time Rt (Cori & EpiNow2)",
+    "Chain-Ladder Independence", "Alerts Cross-Check", "Downstream Joint-Draw Handoff & Beyond-D Tail",
     "Retrospective Evaluation"
+  ),
+  origin = c(
+    "Data-dictated", "Data-dictated", "Analyst choice", "Data-dictated",
+    "Analyst choice", "Analyst choice", "Analyst choice", "Data-dictated",
+    "Analyst choice", "Analyst choice"
   ),
   assumption = c(
     "Partial duplicate records arise from random field blanking and are merged via 7-key union-find",
@@ -819,7 +783,7 @@ assump_nc <- data.table(
     "Log expected triangle counts decompose additively into smooth onset trend, smooth delay curve, and day-of-week effect",
     "Mack Chain-Ladder multiplicative delay factors are independent across onset cohorts",
     "Excess validated alerts (when present) provide an un-truncated external benchmark for onset trend",
-    "Serial interval and incubation delay used for Cori and EpiNow2 Rt are stationary over the observed wave",
+    "Downstream Rt and forecast models consume full correlated nowcast draws (nowcast_draws.csv); negative delays & beyond-D_max tail audited",
     "Retrospective ground truth at T_cutoff-14d and T_cutoff-10d is >=99% complete by T_cutoff"
   ),
   value_or_spec = c(
@@ -828,16 +792,22 @@ assump_nc <- data.table(
     sprintf("D_max=%d days (99th pct of observed delays; sensitivity tested at %dd & %dd)", D_MAX, max(7L, D_MAX - 3L), min(28L, D_MAX + 4L)),
     sprintf("Finalized cutoff T_final=%s (%dd before T_cutoff); recent test positivity=%.1f%%", as.character(nc_full$T_final), as.integer(T_CUTOFF - nc_full$T_final), 100 * nc_full$p_pos_recent),
     sprintf("p_blank_onset=%.1f%%, p_blank_rep=%.1f%% -> inflation factor=%.3f", 100 * p_blank_onset, 100 * p_blank_rep, nc_full$f_blank),
-    sprintf("mgcv::gam REML NB (theta=%.1f, converged=%s, B=400 draws); epinowcast fallback", nc_full$theta, nc_full$gam_converged),
+    sprintf("mgcv::gam REML NB (theta=%.1f, converged=%s, B=%d draws)", nc_full$theta, nc_full$gam_converged, B_exp),
     sprintf("Chain-Ladder 7d=%.0f vs NB-GAM 7d=%.0f (diff=%.1f%%)", cl_7d_tot, gam_7d_tot, cross_diff_pct),
     if (is.finite(al_cor)) sprintf("Spearman corr(NB-GAM nowcast, excess validated alerts) = %.3f", al_cor) else "Alerts table absent (N/A)",
-    sprintf("%s | EpiNow2=%.2f, Cori(nowcast)=%.2f vs Naive Cori(raw)=%.2f", si_src,
-            if (!is.null(en2_nc)) en2_nc$latest_rt$med else NA_real_,
-            if (!is.null(cori_nc)) cori_nc$latest_rt$med else NA_real_, cori_raw$latest_rt$med),
+    sprintf("%d joint draws exported; n_neg_delay=%d; mature cases beyond D_max=%.2f%%", B_exp, n_neg_del, pct_beyond_dmax),
     sprintf("Zero-leakage T_eval=%s: NB-GAM WIS=%.1f vs Raw Onset=%.1f (relWIS=%.3f, 95%%PI=%.0f%%)",
             p_ev1$eval_cutoff, p_ev1$wis, r_ev1$wis, p_ev1$rel_wis_vs_raw_onset, p_ev1$cov95_pct)
   ),
   basis = c("Empirical", "Empirical", "Empirical", "Operational", "Structural", "Structural", "Structural", "Empirical", "Empirical", "Structural"),
+  alternatives_considered = c(
+    "Exact unique() only", "Time-varying s(t,d) interaction tensor spline", "Shorter/longer D_max cutoffs",
+    "Exclude all suspected cases or use fixed positivity", "Complete-case analysis (downward biased)",
+    "Bayesian Stan epinowcast; Poisson GAM", "Parametric delay PMF only", "Linelist-only without external indicator",
+    "Point-median plug-in (rejected per handoff contract)", "Single retrospective origin only"
+  ),
+  handling = c("Sensitivity", "Sensitivity", "Sensitivity", "Sensitivity", "Propagate",
+               "Propagate", "Sensitivity", "Bias-Analysis", "Propagate", "Sensitivity"),
   sensitivity_or_check = c(
     "Verified against raw/exact counts in run_metadata.csv",
     "Recent 21d vs all-history delay drift audited in reporting_delay_distribution.csv",
@@ -847,7 +817,7 @@ assump_nc <- data.table(
     "Cross-checked against non-parametric Mack Chain-Ladder and retrospective WIS",
     "Evaluated head-to-head in nowcast_benchmarks.csv",
     if (is.finite(al_cor)) "Plotted on fig1 Panel A and correlated in run_metadata.csv" else "Skipped cleanly when alerts absent",
-    "Cross-checked EpiNow2 vs Cori on nowcast vs Naive Cori on raw onset",
+    "Verified by Gate N9 (nowcast_draws.csv & 9-quantile monotonicity); pass to rt-estimation --nowcast-draws",
     "Strict date_reporting <= T_eval censoring audited by M3"
   ),
   impact_if_violated = c(
@@ -859,24 +829,24 @@ assump_nc <- data.table(
     "Spline edge extrapolation over >2 unfinalized days can widen uncertainty or overshoot turning points",
     "High variance on the very last day when F(0) is very small",
     "Divergence indicates surveillance testing saturation or definition shift",
-    "Shifts Rt magnitude if true serial interval differs from assumed/estimated SI",
+    "Using point medians in downstream Rt collapses right-edge CrIs; large >D_max tail understates totals",
     "Slightly understates ground truth if >1% of reports arrive after D_max"
   ),
   reviewer_check = c(
     "Confirm deduplicated confirmed count aligns with surveillance master line list",
     "Inspect fig2 Panel A for delay drift; check if lab turnaround slowed this week",
-    "Increase --max-delay if >2% of cases report after D_max",
+    "Increase --max-delay if mature beyond-D_max share exceeds 2%",
     "Confirm with lab focal point whether pending suspected specimens have typical positivity",
     "Check with data entry team whether missing onset/reporting dates are random across days",
     "Inspect final 2 days of fig1 Panel A (widest PI) alongside un-truncated alerts",
     "Confirm NB-GAM and Chain-Ladder 7d totals agree within <=25%",
     "Investigate immediately if alerts and linelist nowcast diverge",
-    "Never use unadjusted raw-onset Rt for outbreak control decisions",
+    "Confirm downstream Rt runs consume outputs/nowcast_draws.csv via rt-estimation",
     "Review 10-day retrospective WIS and 95% PI coverage in nowcast_benchmarks.csv"
   ),
   status = c("Verified", "Cross-Checked", "Sensitivity-Tested", "Requires-Human-Review",
              "Requires-Human-Review", "Verified", "Cross-Checked", "Cross-Checked",
-             "Cross-Checked", "Verified")
+             "Verified", "Verified")
 )
 fwrite(assump_nc, file.path(out_dir, "outputs", "modeling_assumptions.csv"))
 
@@ -884,7 +854,7 @@ fwrite(assump_nc, file.path(out_dir, "outputs", "modeling_assumptions.csv"))
   esc_md <- function(x) gsub("\\|", "/", as.character(x))
   n_rev <- sum(assump_nc$status == "Requires-Human-Review", na.rm = TRUE)
   md_n <- c(
-    "# Modeling Assumptions Register — Real-Time Outbreak Nowcast",
+    "# Modeling Assumptions Register — Real-Time Nowcasting",
     "",
     sprintf("> **Generated:** %s · **Cut-off:** %s · **Model tier:** %s · **Total assumptions logged:** %d (%d flagged `Requires-Human-Review`)",
             format(Sys.Date(), "%Y-%m-%d"), as.character(T_CUTOFF), tier_label, nrow(assump_nc), n_rev),
@@ -904,12 +874,12 @@ fwrite(assump_nc, file.path(out_dir, "outputs", "modeling_assumptions.csv"))
   for (dom in unique(assump_nc$domain)) {
     sub <- assump_nc[domain == dom]
     md_n <- c(md_n, paste0("### ", dom), "",
-              "| ID | Assumption | Value / Specification | Basis | Sensitivity / Cross-Check | Impact if Violated | Reviewer Check | Status |",
-              "|---|---|---|---|---|---|---|---|")
+              "| ID | Origin | Assumption | Value / Specification | Basis | Handling | Sensitivity / Cross-Check | Impact if Violated | Reviewer Check | Status |",
+              "|---|---|---|---|---|---|---|---|---|---|")
     for (i in seq_len(nrow(sub))) {
-      md_n <- c(md_n, sprintf("| %s | %s | %s | %s | %s | %s | %s | %s |",
-                              esc_md(sub$assumption_id[i]), esc_md(sub$assumption[i]),
-                              esc_md(sub$value_or_spec[i]), esc_md(sub$basis[i]),
+      md_n <- c(md_n, sprintf("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |",
+                              esc_md(sub$assumption_id[i]), esc_md(sub$origin[i]), esc_md(sub$assumption[i]),
+                              esc_md(sub$value_or_spec[i]), esc_md(sub$basis[i]), esc_md(sub$handling[i]),
                               esc_md(sub$sensitivity_or_check[i]), esc_md(sub$impact_if_violated[i]),
                               esc_md(sub$reviewer_check[i]), esc_md(sub$status[i])))
     }
@@ -924,19 +894,16 @@ meta_nc <- data.table(
   finalized_date = as.character(nc_full$T_final), max_delay_days = D_MAX,
   model_tier = tier_label, raw_rows = n_raw, merged_rows = total_merged, dedup_rows = n_dedup,
   confirmed = nrow(ll_conf), suspected = nrow(ll_susp),
+  n_neg_delay = n_neg_del, pct_beyond_dmax = pct_beyond_dmax,
   p_blank_onset_pct = round(100 * p_blank_onset, 2), p_blank_rep_pct = round(100 * p_blank_rep, 2),
   f_blank = round(nc_full$f_blank, 3), p_pos_recent_pct = round(100 * nc_full$p_pos_recent, 1),
   median_delay_days = round(median(valid_del$delay), 1), p95_delay_days = round(quantile(valid_del$delay, 0.95), 1),
   gam_converged = nc_full$gam_converged, gam_theta = round(nc_full$theta, 2),
+  n_draws_exported = B_exp,
   raw_7d_total = raw_7d_tot, nb_gam_7d_total = round(gam_7d_tot), chain_ladder_7d_total = round(cl_7d_tot),
   cross_framework_diff_pct = round(cross_diff_pct, 2), alerts_spearman = round(al_cor, 3),
   retro_wis = p_ev1$wis, retro_rel_wis_raw = p_ev1$rel_wis_vs_raw_onset,
   retro_crps = p_ev1$crps, retro_mae = p_ev1$mae, retro_cov95 = p_ev1$cov95_pct,
-  rt_cutoff_epinow2 = if (!is.null(en2_nc)) round(en2_nc$latest_rt$med, 3) else NA_real_,
-  rt_cutoff_cori_nowcast = if (!is.null(cori_nc)) round(cori_nc$latest_rt$med, 3) else NA_real_,
-  rt_cutoff_cori_raw_naive = round(cori_raw$latest_rt$med, 3),
-  epinow2_backend = if (!is.null(en2_nc)) en2_nc$backend else "None",
-  cori_backend = if (!is.null(cori_nc)) cori_nc$backend else "None",
   runtime_sec = round(proc.time()[3] - t_start, 1)
 )
 fwrite(meta_nc, file.path(out_dir, "outputs", "run_metadata.csv"))
@@ -968,20 +935,20 @@ p1a <- ggplot(daily_nc, aes(x = date)) +
        subtitle = sprintf("Shaded = incomplete window (last %dd); corrects onset-to-reporting delay, pending tests & date blanking", D_MAX),
        x = NULL, y = "Daily confirmed cases (by onset)") + theme_nc() + guides(fill = guide_legend(nrow = 2), color = guide_legend(nrow = 2))
 
-p1b <- ggplot(rt_cmp_nc, aes(x = date)) +
-  geom_hline(yintercept = 1.0, linetype = "dotted", color = "#C0392B", linewidth = 0.8) +
-  geom_ribbon(aes(ymin = epinow2_rt_lo95, ymax = epinow2_rt_hi95), fill = "#16A085", alpha = 0.18, na.rm = TRUE) +
-  geom_line(aes(y = epinow2_rt_med, color = "EpiNow2 GP-Renewal (nowcast)"), linewidth = 1.0, na.rm = TRUE) +
-  geom_line(aes(y = cori_rt_med, color = "Cori 7d (nowcast)"), linewidth = 0.9, linetype = "dashed", na.rm = TRUE) +
-  geom_line(aes(y = naive_raw_cori_rt_med, color = "Naive Cori 7d (raw onset — BIASED)"), linewidth = 0.9, linetype = "dotted", na.rm = TRUE) +
-  scale_color_manual(values = c("EpiNow2 GP-Renewal (nowcast)" = "#117864", "Cori 7d (nowcast)" = "#2E86C1", "Naive Cori 7d (raw onset — BIASED)" = "#C0392B")) +
+p1b <- ggplot(daily_nc, aes(x = date)) +
+  annotate("rect", xmin = T_CUTOFF - D_MAX + 1L, xmax = T_CUTOFF, ymin = 0, ymax = 100, fill = "#FDEBD0", alpha = 0.45) +
+  geom_hline(yintercept = 90, linetype = "dotted", color = "#196F3D", linewidth = 0.7) +
+  geom_line(aes(y = pct_reported_complete, color = "Estimated reporting completeness F(T - t)"), linewidth = 1.1) +
+  geom_area(aes(y = pct_reported_complete), fill = "#2E86C1", alpha = 0.14) +
+  scale_color_manual(values = c("Estimated reporting completeness F(T - t)" = "#1B4F72")) +
+  scale_y_continuous(limits = c(0, 102), labels = function(x) paste0(x, "%")) +
   scale_x_date(date_breaks = "1 week", date_labels = "%d %b") +
-  labs(title = "B. Real-Time Effective Rt: Nowcasted (EpiNow2 & Cori) vs Naive Raw Onset",
-       subtitle = "Naive raw-onset Rt falsely crashes below 1.0 due to reporting delay; both nowcasted Rt methods stay > 1.0",
-       x = "Date", y = "Effective Rt") + theme_nc()
+  labs(title = "B. Daily Reporting Completeness F(T - t) Across the Outbreak Window",
+       subtitle = "Pass outputs/nowcast_draws.csv to rt-estimation for delay-propagated Rt (never fit Rt to raw onset)",
+       x = "Onset date", y = "Expected completeness (%)") + theme_nc()
 
-png(file.path(out_dir, "figures", "fig1_nowcast_epi_curve_and_rt.png"), width = 10, height = 8.2, units = "in", res = 300)
-grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 1, heights = unit(c(0.58, 0.42), "null"))))
+png(file.path(out_dir, "figures", "fig1_nowcast_epi_curve_and_completeness.png"), width = 10, height = 8.2, units = "in", res = 300)
+grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 1, heights = unit(c(0.60, 0.40), "null"))))
 print(p1a, vp = viewport(layout.pos.row = 1, layout.pos.col = 1)); print(p1b, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
 dev.off()
 
