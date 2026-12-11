@@ -145,7 +145,7 @@ say so in the report and the manifest; do not remove them unless asked.
 ## Outputs
 
 Saved in the output folder the user or project has set, otherwise in
-`outputs/08_export/`, with one subfolder per format when more than one was
+`outputs/12_export/`, with one subfolder per format when more than one was
 chosen:
 
 - The table files in each chosen format.

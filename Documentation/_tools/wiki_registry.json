@@ -70,7 +70,7 @@
     {
       "folder": "data-extraction-skill",
       "name": "data-extraction-skill",
-      "description": "First step of the data pipeline. Identifies and validates the format of a raw data file, then extracts every sheet of an Excel workbook into its own CSV file under extracted_files/<file name>/, and writes an advisory of problems found and of sheets, columns or rows added or dropped since the previous extraction. Language-agnostic: the agent writes the extraction script in R or Python from a bundled specification. Use when asked to extract, unpack, split or convert an Excel or xlsx workbook or raw data export to CSV, to run the extraction step of the pipeline, or to check a new data extract for changed sheets.",
+      "description": "First step of the data pipeline. Identifies and validates the format of a raw data file, then extracts every sheet of an Excel workbook into its own CSV file under outputs/02_extract/<file name>/ (never inside the read-only raw folder), and writes an advisory of problems found and of sheets, columns or rows added or dropped since the previous extraction. Language-agnostic: the agent writes the extraction script in R or Python from a bundled specification. Use when asked to extract, unpack, split or convert an Excel or xlsx workbook or raw data export to CSV, to run the extraction step of the pipeline, or to check a new data extract for changed sheets.",
       "scripts": [],
       "refs": [
         "extraction-spec.md",
@@ -83,7 +83,7 @@
     {
       "folder": "data-management-pipeline",
       "name": "data-management-pipeline",
-      "description": "Runs the data management skills in order on a raw dataset, from aims and data dictionary through cleaning, deduplication and validation to export. Agrees the settings with the user first (language, output formats, optional steps), stops for confirmation where a person must decide, and ends with a summary of what was changed and what is unresolved. Use when the user asks to clean or prepare a whole dataset for analysis, or to run the data management pipeline. Not for a single step such as finding duplicates or exporting files.",
+      "description": "Runs the data management skills in order on a raw dataset, from aims and data dictionary through cleaning, deduplication and validation to export, in the pipeline's fixed folders, with a gate after every step (contract, independent validator, Z3, privacy, integrity) and a person's approval at each checkpoint. Agrees the settings with the user first, and ends with a summary of what was changed and what is unresolved. Use when the user asks to clean or prepare a whole dataset for analysis, or to run the data management pipeline. Not for a single step such as finding duplicates or exporting files.",
       "scripts": [],
       "refs": [],
       "assets": [],
@@ -92,7 +92,7 @@
     {
       "folder": "data-mapping-configs",
       "name": "data-mapping-configs",
-      "description": "Second step of the Domain 1 data management pipeline. Reads extracted CSV datasets (e.g. from data-scenario-B/raw/extracted_files/<workbook>/), profiles their columns without exposing PII, asks the user to resolve every naming or semantic ambiguity, suggests required reference datasets based on observations in the data, and creates or edits per-dataset JSON/YAML column-mapping configs (normalised to lowercase snake_case, e.g. fname -> first_name, dname -> district_name) in file_mappings/ at the project root. Use when asked to create column mappings, normalise CSV headers, generate schema/mapping configs, suggest reference datasets from extracted CSVs, or edit/validate files in file_mappings/.",
+      "description": "Second step of the Domain 1 data management pipeline. Reads extracted CSV datasets (e.g. from outputs/02_extract/<workbook>/), profiles their columns without exposing PII, asks the user to resolve every naming or semantic ambiguity, suggests required reference datasets based on observations in the data, and creates or edits per-dataset JSON/YAML column-mapping configs (normalised to lowercase snake_case, e.g. fname -> first_name, dname -> district_name) in outputs/03_mapping/ (the pipeline layout). Use when asked to create column mappings, normalise CSV headers, generate schema/mapping configs, suggest reference datasets from extracted CSVs, or edit/validate files in outputs/03_mapping/.",
       "scripts": [
         "manage_mappings.py"
       ],
@@ -240,6 +240,18 @@
       "kind": "project"
     },
     {
+      "folder": "fair-package",
+      "name": "fair-package",
+      "description": "Packages a gated pipeline run as an RO-Crate 1.2 (Process Run Crate) with data, data dictionary, research materials, provenance per stage and approval, and the Z3 formalisation. Row-level data withheld by default. Use to make a run FAIR or prepare it for deposit.",
+      "scripts": [
+        "package.py",
+        "verify_formal.py"
+      ],
+      "refs": [],
+      "assets": [],
+      "kind": "project"
+    },
+    {
       "folder": "forecast-evaluation",
       "name": "forecast-evaluation",
       "description": "Guides method- and tool-neutral probabilistic forecast and nowcast evaluation from vintage scoping and multi-scale visual criticism through canonical verification, multivariate trajectory scoring, collective relative scores, and checklist reporting. Use when evaluating, comparing, or visualising epidemiological forecasts or nowcasts in any language, directly or after nowcasting, rt-estimation, or forecasting. Do not use for fitting delay distributions, estimating Rt, or building nowcast/forecast models.",
@@ -274,6 +286,15 @@
       "assets": [
         "report_template.md"
       ],
+      "kind": "project"
+    },
+    {
+      "folder": "full-pipeline",
+      "name": "full-pipeline",
+      "description": "Runs the whole Team B pipeline, Domain 1 to 4, in the shared folder layout, gating every stage (contract, validator, privacy, integrity, Z3, SHACL) and ending with a FAIR RO-Crate. Use for an end-to-end run, not for one domain.",
+      "scripts": [],
+      "refs": [],
+      "assets": [],
       "kind": "project"
     },
     {
@@ -365,7 +386,7 @@
     {
       "folder": "pii-redaction",
       "name": "pii-redaction",
-      "description": "Pipeline Step 5 (and cross-file link token generation for Step 6). Scans a folder of CSV datasets (in pipeline mode, deduplicated tables staged in outputs/07_pii_redacted/; standalone, extracted CSVs in data-scenario-B/raw/extracted_files/<dataset>/) for columns that hold personally identifiable information, replaces them with deterministic keyed pseudonyms (PER-, REC-, etc.) or blanks, adds a unique row key, and stores the original values in an encrypted vault, with a report, a run log and a wiki entry listing the redacted fields. Identical names receive the same token across all files so cross-table links survive pseudonymisation. Geography, facility names, and pipeline provenance keys are kept. Language-agnostic: the agent writes the script in R, Python or the user's preferred language from a bundled specification. Use when asked to find, flag, redact, mask, de-identify, pseudonymise or anonymise personal data, PII, names, phone numbers, addresses or IDs in data files, or to verify or decrypt a PII vault.",
+      "description": "Pipeline Step 5 (and cross-file link token generation for Step 6). Scans a folder of CSV datasets (in pipeline mode, deduplicated tables staged in outputs/09_pii/; standalone, extracted CSVs copied from outputs/02_extract/<dataset>/ to outputs/09_pii/<dataset>/; never redacted in place) for columns that hold personally identifiable information, replaces them with deterministic keyed pseudonyms (PER-, REC-, etc.) or blanks, adds a unique row key, and stores the original values in an encrypted vault, with a report, a run log and a wiki entry listing the redacted fields. Identical names receive the same token across all files so cross-table links survive pseudonymisation. Geography, facility names, and pipeline provenance keys are kept. Language-agnostic: the agent writes the script in R, Python or the user's preferred language from a bundled specification. Use when asked to find, flag, redact, mask, de-identify, pseudonymise or anonymise personal data, PII, names, phone numbers, addresses or IDs in data files, or to verify or decrypt a PII vault.",
       "scripts": [],
       "refs": [
         "language-notes.md",
@@ -373,6 +394,28 @@
         "wiki-rules.md"
       ],
       "assets": [],
+      "kind": "project"
+    },
+    {
+      "folder": "pipeline-harness",
+      "name": "pipeline-harness",
+      "description": "The pipeline's one folder layout and its gate. Starts a run (input snapshot, manifest), says where each stage reads and writes, and after each stage checks contract, independent validator, privacy, integrity and Z3 obligations. Use to start, gate, check or verify a pipeline run.",
+      "scripts": [
+        "approve.py",
+        "harness.py",
+        "lint_skills.py",
+        "migrate_paths.py",
+        "pipeline_lib.py",
+        "validators"
+      ],
+      "refs": [
+        "TOOL_POLICY.md",
+        "contracts.yaml",
+        "layout.yaml"
+      ],
+      "assets": [
+        "guardrails"
+      ],
       "kind": "project"
     },
     {
@@ -406,6 +449,18 @@
       "assets": [
         "fixtures"
       ],
+      "kind": "project"
+    },
+    {
+      "folder": "semantic-check",
+      "name": "semantic-check",
+      "description": "OWL 2 RL + SHACL checks of the pipeline's metadata, beside Z3: data dictionary, PICOT aims, run provenance and the RO-Crate. Called by the pipeline gate; use directly to check meaning and links of metadata.",
+      "scripts": [
+        "check.py",
+        "kg.py"
+      ],
+      "refs": [],
+      "assets": [],
       "kind": "project"
     },
     {

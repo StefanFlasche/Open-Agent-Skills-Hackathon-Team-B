@@ -21,7 +21,7 @@ config or from the user.
 - Required: one or more tables, as CSV files or sheets of an Excel workbook.
 - Optional:
   - A mapping config per table, as written by the `data-mapping-configs`
-    skill: `file_mappings/{table}.json`, giving the table's role and, for
+    skill: `outputs/03_mapping/{table}.json`, giving the table's role and, for
     each column, its type, whether it holds personal data, and whether the
     mapping is confirmed. Another data dictionary with the same information
     serves equally.
@@ -136,7 +136,7 @@ same column will hide duplicates.
 ## Outputs
 
 Saved in the project's output folder if one has been set, otherwise in
-`outputs/04_deduplication/`. One set per table:
+`outputs/08_dedup/`. One set per table:
 
 - `{table}_deduplicated.csv`: the table without the removed rows, with
   `row_id`. Values are unchanged except blanks filled in step 8.
