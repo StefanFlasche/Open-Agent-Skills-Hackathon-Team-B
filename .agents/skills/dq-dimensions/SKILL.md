@@ -105,3 +105,12 @@ In `outputs/02_quality/`:
   same person before anything is merged.
 - Synonyms and allowed values are choices. A person checks them, and answers
   the questions in the profile, before the cleaning skill uses the profile.
+
+
+## Assumptions Checklist
+Record all profiling assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `dq_profile.md` / `dq_checks.json` and verify:
+- [ ] **Column `kind` taxonomy (`origin: Analyst choice`)**: Every column's assigned `kind` (`id`, `name`, `category`, `date`, `numeric`) reflects true semantics (`handling: Sensitivity`).
+- [ ] **Synonym equivalences (`origin: Analyst choice`)**: Proposed category synonyms (e.g. `"alive"` = `"recovered"`) are flagged for domain confirmation rather than assumed identical (`handling: Limitation`).
+- [ ] **Authoritative allowed-value lists (`origin: Data-dictated`)**: Allowed values come from the data dictionary, briefing, or spatial boundaries without inventing categories (`handling: Sensitivity`).
+- [ ] **Near-duplicate threshold (`origin: Analyst choice`)**: Blocking keys and string-distance bounds balance false merges vs missed duplicates (`handling: Sensitivity`).
+- [ ] **Reconciliation benchmarks (`origin: Literature/External`)**: D11 cross-sheet and briefing totals represent authoritative benchmarks (`handling: Limitation`).

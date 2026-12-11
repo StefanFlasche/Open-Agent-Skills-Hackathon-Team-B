@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Parameterized Clinical Severity Estimation Pipeline (Skill: outbreak-severity)
+# Parameterized Clinical Severity Estimation Pipeline (Skill: severity-estimation)
 # Full Severity Pyramid (IFR, IHR, CHR, CFR, HFR, non-hosp CFR) + Delays + GAMs
+# Note: Causal vaccine effectiveness is strictly delegated to intervention-effectiveness.
 # Privacy guardrail: Aggregates only. No personal identifiers are ever exported.
 # ==============================================================================
 
@@ -35,6 +36,8 @@ data_path   <- get_arg("--input")
 out_dir     <- get_arg("--output-dir", "outputs/severity")
 cutoff_arg  <- get_arg("--cutoff", NULL)
 asc_file    <- get_arg("--ascertainment-file", NULL)
+sero_se_arg <- suppressWarnings(as.numeric(get_arg("--sero-se", NA_character_)))
+sero_sp_arg <- suppressWarnings(as.numeric(get_arg("--sero-sp", NA_character_)))
 seed_val    <- as.integer(get_arg("--seed", "20260429"))
 set.seed(seed_val)
 
@@ -396,14 +399,21 @@ conf_nonh <- conf_on[is.na(hospital)]
 nh_d_obs  <- sum(conf_nonh$outcome == "died", na.rm = TRUE); nh_eff_d <- sum(conf_nonh$f_d_gam)
 nh_cfr_est <- (nh_d_obs / (1 - p_blank_out)) / nh_eff_d; nh_cfr_se <- sqrt(nh_cfr_est * (1 - nh_cfr_est) / nh_eff_d)
 
-# Serosurvey & Ascertainment (graceful fallback if contacts/serosurvey absent)
-Se <- 0.873; Sp <- 0.989
-rho_sero_contacts <- 0.50
+# Serosurvey & Ascertainment (never invent assay Se/Sp defaults — require --sero-se & --sero-sp)
+sero_rg_applied <- is.finite(sero_se_arg) && is.finite(sero_sp_arg) &&
+  sero_se_arg > 0 && sero_se_arg <= 1 && sero_sp_arg > 0 && sero_sp_arg <= 1 &&
+  (sero_se_arg + sero_sp_arg > 1)
+rho_sero_contacts <- NA_real_
+p_ab_crude <- NA_real_
 if (!is.null(sero) && !is.null(contacts) && nrow(sero) > 0L && nrow(contacts) > 0L) {
   sm <- merge(sero, contacts[, .(contact_name = to, named_by = from, was_case)], by = c("contact_name", "named_by"), all.x = TRUE)
-  p_rg_inf <- (mean(sm$result == "positive", na.rm = TRUE) + Sp - 1) / (Se + Sp - 1)
-  if (is.finite(p_rg_inf) && p_rg_inf > 0) rho_sero_contacts <- mean(sm$was_case, na.rm = TRUE) / p_rg_inf
+  p_ab_crude <- mean(sm$result == "positive", na.rm = TRUE)
+  if (sero_rg_applied) {
+    p_rg_inf <- (p_ab_crude + sero_sp_arg - 1) / (sero_se_arg + sero_sp_arg - 1)
+    if (is.finite(p_rg_inf) && p_rg_inf > 0) rho_sero_contacts <- mean(sm$was_case, na.rm = TRUE) / p_rg_inf
+  }
 }
+rho_sero_ceiling_grid <- if (is.finite(rho_sero_contacts)) rho_sero_contacts else 0.50
 
 # Auto-locate ascertainment file if not passed
 if (is.null(asc_file)) {
@@ -493,8 +503,9 @@ fwrite(pyr_dt, file.path(out_dir, "outputs", "severity_pyramid_summary.csv"))
 
 rho_grid <- data.table(
   label = c("Low ascertainment (5x)", "Moderate-low (4x)", "Moderate (3.3x)",
-            sprintf("Primary (%s)", rho_src), "Upper-bound context (Watched-contact serosurvey)"),
-  rho   = c(0.20, 0.25, 0.30, rho_med, rho_sero_contacts)
+            sprintf("Primary (%s)", rho_src),
+            if (is.finite(rho_sero_contacts)) "Upper-bound context (Watched-contact serosurvey)" else "High ascertainment sensitivity (2x)"),
+  rho   = c(0.20, 0.25, 0.30, rho_med, rho_sero_ceiling_grid)
 )
 ifr_sens_dt <- rbindlist(lapply(seq_len(nrow(rho_grid)), function(i) {
   r <- rho_grid$rho[i]
@@ -652,24 +663,7 @@ if (!is.null(ref_hosp_name) && has_hosp && has_age && has_sex) {
   }
 }
 
-# Causal Hospitalized TND VE (only when vaccination + test-negative controls + hospital exist)
-ve_hosp_pct <- NA_real_; ve_hosp_or <- NA_real_; ve_hosp_lo <- NA_real_; ve_hosp_hi <- NA_real_
-if (has_vacc_col && has_age && has_ward) {
-  vacc_start <- min(co$date_vaccination, na.rm = TRUE)
-  tnd_h <- co[((case_type == "Confirmed case" & !is.na(hospital)) | case_type == "Not a case") &
-              !is.na(date_onset) & !is.na(age_group) & !is.na(vaccination_status) & date_onset >= vacc_start]
-  tnd_h[, `:=`(y = as.integer(case_type == "Confirmed case"), v_lag = as.numeric(date_onset - date_vaccination))]
-  tnd_h[, v_cat := factor(fcase(vaccination_status == "unvaccinated" | (!is.na(v_lag) & v_lag < 0), "unvacc",
-                                v_lag >= 0 & v_lag <= 13, "d0_13", v_lag >= 14 & v_lag <= 17, "d14_17", v_lag >= 18, "d18plus"),
-                          levels = c("unvacc", "d0_13", "d14_17", "d18plus"))]
-  ch_v <- summary(glm(y ~ v_cat + factor(date_onset) + ward + age_group, data = tnd_h, family = binomial()))$coefficients["v_catd18plus", ]
-  ve_hosp_or <- exp(ch_v[1]); ve_hosp_lo <- exp(ch_v[1] - 1.96 * ch_v[2]); ve_hosp_hi <- exp(ch_v[1] + 1.96 * ch_v[2])
-  ve_hosp_pct <- 100 * (1 - ve_hosp_or)
-  add_rf("Vaccination (TND >=18d)", "Hospitalized confirmed vs Test-negative", sum(tnd_h$y == 1L), NA, NA, NA,
-         ve_hosp_or, ve_hosp_lo, ve_hosp_hi, ch_v[4], NA, NA, NA, NA,
-         sprintf("VE against hospitalized disease = %.1f%% (95%% CI %.1f-%.1f%%)", ve_hosp_pct, 100*(1-ve_hosp_hi), 100*(1-ve_hosp_lo)))
-}
-
+# Causal Vaccine Effectiveness is strictly delegated to intervention-effectiveness.
 rf_dt <- rbindlist(rf_rows)
 fwrite(rf_dt, file.path(out_dir, "outputs", "severity_stratified_risk_factors.csv"))
 
@@ -708,17 +702,6 @@ naive_hfr_all    <- if (has_hosp) sum(conf[!is.na(hospital)]$outcome == "died", 
 naive_od_mean    <- mean(as.numeric(conf[outcome == "died" & !is.na(date_onset) & !is.na(date_outcome)]$date_outcome -
                                     conf[outcome == "died" & !is.na(date_onset) & !is.na(date_outcome)]$date_onset), na.rm = TRUE)
 
-# Naive crude line-list VE (unadjusted for ward, calendar day, age, or post-onset deferral)
-ve_naive_crude_pct <- NA_real_
-if (has_vacc_col) {
-  crude_ve_df <- co[case_type %in% c("Confirmed case", "Not a case") & !is.na(vaccination_status)]
-  crude_ve_df[, `:=`(y_c = as.integer(case_type == "Confirmed case"), v_any = as.integer(vaccination_status != "unvaccinated"))]
-  ve_naive_crude_pct <- tryCatch({
-    or_c <- exp(coef(glm(y_c ~ v_any, data = crude_ve_df, family = binomial()))["v_any"])
-    unname(100 * (1 - or_c))
-  }, error = function(e) NA_real_)
-}
-
 # Non-linear U-shaped Age GAM vs Naive Linear-Age GLM (only when age exists)
 glm_chr_lin <- if (has_age && has_hosp && !is.null(gam_chr)) glm(hosp ~ age, data = conf_age_ok[date_onset <= (T_END - 4L)], family = binomial()) else NULL
 glm_cfr_lin <- if (has_age && !is.null(gam_cfr)) glm(died ~ age + offset(off_d), data = conf_age_ok, family = poisson()) else NULL
@@ -753,12 +736,6 @@ if (has_hosp) {
     diff_cal_minus_naive = round(100 * (hfr_est - naive_hfr_all), 2), naive_rel_bias_pct = round(100 * (naive_hfr_all - hfr_est) / hfr_est, 1),
     naive_outside_cal_ci = (naive_hfr_all < (hfr_est - 1.96 * hfr_se) || naive_hfr_all > (hfr_est + 1.96 * hfr_se)), notes = "Downward bias from pending hospital outcomes + outcome blanking")
 }
-if (has_vacc_col && is.finite(ve_hosp_pct)) {
-  bm_rows[[length(bm_rows) + 1L]] <- data.table(
-    benchmark = "Causal Hosp TND VE (>=18d) vs Naive Crude VE", unit = "%", calibrated_est = round(ve_hosp_pct, 1), naive_baseline = round(ve_naive_crude_pct, 1),
-    diff_cal_minus_naive = round(ve_hosp_pct - ve_naive_crude_pct, 1), naive_rel_bias_pct = NA_real_,
-    naive_outside_cal_ci = TRUE, notes = "Naive line-list VE confounded by reactive targeting & post-onset vaccination")
-}
 if (is.finite(delta_aic_chr)) {
   bm_rows[[length(bm_rows) + 1L]] <- data.table(
     benchmark = "U-Shaped Age GAM vs Linear-Age GLM (CHR AIC)", unit = "AIC", calibrated_est = round(AIC(gam_chr), 1), naive_baseline = round(AIC(glm_chr_lin), 1),
@@ -778,15 +755,15 @@ fwrite(sev_bm_dt, file.path(out_dir, "outputs", "severity_benchmarks.csv"))
 sev_choices_dt <- data.table(
   choice_id = sprintf("MC%02d", 1:7),
   category = c("Parsimony / Model tier", "Deduplication", "Primary CFR estimator", "Competing risks cross-check",
-               "Hospitalization definition", "IFR ascertainment propagation", "Age & causal VE modeling"),
+               "Hospitalization definition", "IFR ascertainment propagation", "Age-specific non-linear modeling"),
   decision = c(
-    sprintf("Selected %s matching available columns (age=%s, hosp=%s, vacc=%s)", sev_tier, has_age, has_hosp, has_vacc_col),
+    sprintf("Selected %s matching available columns (age=%s, hosp=%s)", sev_tier, has_age, has_hosp),
     "Staged 7-key union-find deduplication before any counts",
     "Right-truncated Gamma Onset->Death + blanking adjustment + 1,000-draw joint bootstrap",
     "IPW Aalen-Johansen excluding blank-outcome resolved cases",
     if (has_hosp) "Define hospitalization via !is.na(hospital) rather than date_admission" else "Hospital column absent; CHR/HFR omitted cleanly as N/A",
-    sprintf("2,000-draw MC propagation using %s rho + 2D sensitivity grid", rho_src),
-    if (has_age) "U-shaped thin-plate spline GAM benchmarked against linear-age GLM + causal Hosp TND VE" else "Age/vacc columns absent; GAM & TND VE omitted cleanly as N/A"
+    sprintf("2,000-draw MC propagation using %s rho + 2D sensitivity grid (no invented assay Se/Sp)", rho_src),
+    if (has_age) "U-shaped thin-plate spline GAM benchmarked against linear-age GLM (causal VE delegated to intervention-effectiveness)" else "Age column absent; GAM omitted cleanly as N/A"
   ),
   rationale = c(
     "Avoids fabricating stratification or covariates absent from the input dataset.",
@@ -794,8 +771,8 @@ sev_choices_dt <- data.table(
     "Corrects both right-truncation and MCAR outcome blanking while propagating delay & blanking variance.",
     "Non-parametric validation free of parametric delay assumptions; excluding blanked resolved prevents risk-set inflation.",
     "hospital column has ~0% blanking whereas date_admission has substantial random blanking.",
-    "Ascertainment rho is the dominant driver of IFR/IHR uncertainty.",
-    "Captures bimodal pediatric + geriatric risk and removes reactive-targeting & post-onset deferral bias."
+    "Ascertainment rho is the dominant driver of IFR/IHR uncertainty; assay Se/Sp require explicit provenance.",
+    "Captures bimodal pediatric + geriatric risk; separates clinical severity from intervention effectiveness."
   ),
   alternatives_considered = c(
     "Forcing full stratified suite regardless of missing columns",
@@ -803,22 +780,27 @@ sev_choices_dt <- data.table(
     "Weibull/Lognormal delay-adjusted; complete cohorts; naive CFR",
     "Unweighted Aalen-Johansen; Kaplan-Meier (biased under competing risks)",
     "Using !is.na(date_admission)",
-    "Fixed point rho without sensitivity grid",
-    "Linear-age GLM; crude line-list VE"
+    "Fixed point rho or hardcoded assay Se/Sp",
+    "Linear-age GLM"
   ),
   evidence_type = c("Parsimony", "Empirical", "Empirical", "Empirical", "Empirical", "Prior", "Empirical"),
   sensitivity_tested = c(TRUE, TRUE, TRUE, TRUE, has_hosp, TRUE, has_age)
 )
 fwrite(sev_choices_dt, file.path(out_dir, "outputs", "modeling_choices.csv"))
 
-# Persistent Modeling Assumptions Register (outputs/modeling_assumptions.csv + modeling_assumptions.md)
+# Persistent 12-Column Modeling Assumptions Register (outputs/modeling_assumptions.csv + modeling_assumptions.md)
 sev_assump_dt <- data.table(
   assumption_id = sprintf("S%02d", 1:12),
   domain = c(
     "Data & Deduplication", "Missingness & Blanking", "Right-Truncation & Delays",
     "Competing Risks", "Hospitalization Definition", "Length of Stay",
     "Case Classification", "Ascertainment (IFR/IHR)", "Fatal Capture Rate",
-    "Age Severity Curve", "Causal Vaccine Effectiveness", "Uncertainty Propagation"
+    "Age Severity Curve", "Serosurvey Assay & Handoff", "Uncertainty Propagation"
+  ),
+  origin = c(
+    "Data-dictated", "Analyst choice", "Analyst choice", "Analyst choice",
+    "Data-dictated", "Analyst choice", "Data-dictated", "Literature/External",
+    "Analyst choice", "Analyst choice", "Literature/External", "Analyst choice"
   ),
   assumption = c(
     "Partial duplicate linelist records arise from random field blanking and are merged via staged 7-key union-find",
@@ -828,10 +810,10 @@ sev_assump_dt <- data.table(
     "True hospitalization status is defined by !is.na(hospital) rather than !is.na(date_admission)",
     "Hospital length of stay (LOS) uses clinical date_outcome as a proxy for physical discharge date",
     "Primary outbreak CFR/CHR/HFR exclude 'Not a case' alerts and keep suspected cases separate in reconciliation",
-    "City-wide infection ascertainment rho follows the linked forecast posterior (or serosurvey-anchored prior), below the watched-contact ceiling",
+    "City-wide infection ascertainment rho follows the linked forecast posterior (or prior), below any watched-contact ceiling",
     "Baseline IFR assumes 100% fatal-case capture among confirmed cases (with sensitivity down to city alert investigation rate)",
     "Continuous age-specific CHR and CFR follow smooth non-linear U-shaped thin-plate spline GAMs",
-    "Hospitalized Test-Negative Design (TND) adjusted for age, sex, zone, and onset week removes reactive targeting & post-onset deferral bias",
+    "Rogan-Gladen serosurvey adjustment uses only explicitly supplied assay Se/Sp (--sero-se/--sero-sp); severity_handoff.json feeds forecasting",
     "Uncertainty reflects 1,000-draw joint parametric bootstrap (delay + blanking + binomial) and 2,000-draw MC for IFR/IHR"
   ),
   value_or_spec = c(
@@ -842,10 +824,13 @@ sev_assump_dt <- data.table(
     if (has_hosp) sprintf("CHR=%.2f%% via !is.na(hospital) (has_hospital=TRUE, has_date_admission=%s)", 100 * chr_est, has_dt_adm) else "Hospital column absent (CHR/HFR cleanly omitted as N/A)",
     if (has_hosp && has_dt_adm) "Admission -> Death / Recovery intervals fitted via right-truncated MLE" else "Admission dates absent; hospital LOS omitted as N/A",
     sprintf("Confirmed=%s (deaths=%d), Suspected=%s (deaths=%d), Not-a-case=%s (deaths=%d)", format(n_conf, big.mark = ","), n_d_conf, format(n_susp, big.mark = ","), n_d_susp, format(n_not, big.mark = ","), n_d_not),
-    sprintf("rho source=%s: median=%.1f%% [95%% CrI %.1f%%-%.1f%%]; watched-contact serosurvey ceiling=%.1f%% -> IFR=%.2f%%", rho_src, 100 * rho_med, 100 * rho_lo, 100 * rho_hi, 100 * rho_sero_contacts, 100 * ifr_med),
+    sprintf("rho source=%s: median=%.1f%% [95%% CrI %.1f%%-%.1f%%]; watched-contact ceiling=%s -> IFR=%.2f%%",
+            rho_src, 100 * rho_med, 100 * rho_lo, 100 * rho_hi,
+            if (is.finite(rho_sero_contacts)) sprintf("%.1f%%", 100 * rho_sero_contacts) else "Not supplied (no assay Se/Sp)",
+            100 * ifr_med),
     "2D grid in ifr_ihr_sensitivity.csv spans rho in [15%, ceiling] x fatal capture (100% vs city alert investigation rate)",
     if (has_age) sprintf("REML thin-plate spline GAM (k=10): dAIC_CFR=%.1f, dAIC_CHR=%s vs linear-age GLM", delta_aic_cfr, if (is.finite(delta_aic_chr)) sprintf("%.1f", delta_aic_chr) else "N/A") else "Age column absent; GAM omitted as N/A",
-    if (has_vacc_col && has_hosp) sprintf("Vacc >=18d pre-onset (post-onset vacc reclassified unvacc): Hosp TND VE=%.1f%% vs crude=%.1f%%", ve_hosp_pct, ve_naive_crude_pct) else "Vaccination or hospital column absent; TND VE omitted as N/A",
+    if (sero_rg_applied) sprintf("Supplied Se=%.3f, Sp=%.3f; outputs/severity_handoff.json exported", sero_se_arg, sero_sp_arg) else sprintf("Crude Ab+=%s (no Se/Sp supplied); outputs/severity_handoff.json exported", if (is.finite(p_ab_crude)) sprintf("%.1f%%", 100 * p_ab_crude) else "N/A"),
     sprintf("B=1,000 joint bootstrap draws (CFR/CHR/HFR) + M=2,000 MC draws (IFR/IHR); seed=%d", seed_val)
   ),
   basis = c(
@@ -854,8 +839,19 @@ sev_assump_dt <- data.table(
     if (has_hosp && has_dt_adm) "Operational" else "Fallback",
     "Empirical", "Prior", "Operational",
     if (has_age) "Empirical" else "Fallback",
-    if (has_vacc_col && has_hosp) "Empirical" else "Fallback",
+    if (sero_rg_applied) "Prior" else "Fallback",
     "Structural"
+  ),
+  alternatives_considered = c(
+    "Exact unique() only", "Complete-case without blanking IPW", "Weibull, Lognormal, non-parametric AJ",
+    "Unweighted AJ; Kaplan-Meier", "!is.na(date_admission)", "Physical hospital discharge register",
+    "Including suspected cases in primary CFR", "2D rho grid [15%-50%+]", "Alert-investigation adjusted fatal capture",
+    "Linear-age GLM", "Crude seropositivity vs Rogan-Gladen with documented Se/Sp", "Delta-method analytical CI"
+  ),
+  handling = c(
+    "Sensitivity", "Propagate", "Sensitivity", "Sensitivity",
+    "Sensitivity", "Limitation", "Sensitivity", "Propagate",
+    "Scenario", "Sensitivity", if (sero_rg_applied) "Sensitivity" else "Limitation", "Propagate"
   ),
   sensitivity_or_check = c(
     "Benchmarked against exact unique() in severity_benchmarks.csv",
@@ -868,7 +864,7 @@ sev_assump_dt <- data.table(
     "Continuous IFR/IHR sensitivity curves (fig3 Panel C) + ifr_ihr_sensitivity.csv",
     "Explicitly tabulated across fatal capture scenarios in ifr_ihr_sensitivity.csv",
     if (has_age) "Benchmarked against naive linear-age GLM (dAIC) in severity_benchmarks.csv" else "Logged in data_capabilities.csv",
-    if (has_vacc_col && has_hosp) "Benchmarked against confounded crude line-list VE in severity_benchmarks.csv" else "Logged in data_capabilities.csv",
+    "Verified no invented Se/Sp defaults; severity_handoff.json validated by Gate S1",
     "CI widths audited for anti-gaming bounds (0.05..15.0 pp) in Gate M7"
   ),
   impact_if_violated = c(
@@ -882,7 +878,7 @@ sev_assump_dt <- data.table(
     "Proportionally scales IFR and IHR (dominant driver of infection-level uncertainty)",
     "Underestimates IFR if community deaths outside surveillance go unrecorded",
     "Misses pediatric/geriatric bimodal risk if linear age trend is forced",
-    "Severe confounding (even negative VE) if reactive ward targeting or post-onset deferral is ignored",
+    "Invented assay Se/Sp biases infection prevalence and IFR ceiling",
     "Understates uncertainty if unmodeled structural biases dominate sampling error"
   ),
   reviewer_check = c(
@@ -896,7 +892,7 @@ sev_assump_dt <- data.table(
     "Cite IFR/IHR alongside the rho sensitivity band in ifr_ihr_sensitivity.csv",
     "Verify community mortality surveillance completeness for uncaptured fatal cases",
     "Inspect fig2_age_severity_curves.png for pediatric (0-4) and geriatric (65+) risk",
-    "Confirm vaccination date accuracy and 1-dose vs 2-dose definitions",
+    "Confirm assay Se/Sp validation source if Rogan-Gladen was applied; delegate VE to intervention-effectiveness",
     "Verify 12/12 severity checks and modeling_audit_summary.csv before release"
   ),
   status = c(
@@ -904,11 +900,52 @@ sev_assump_dt <- data.table(
     if (has_hosp) "Verified" else "Cross-Checked",
     "Requires-Human-Review", "Verified", "Sensitivity-Tested", "Requires-Human-Review",
     if (has_age) "Verified" else "Cross-Checked",
-    if (has_vacc_col && has_hosp) "Cross-Checked" else "Cross-Checked",
+    if (sero_rg_applied) "Cross-Checked" else "Requires-Human-Review",
     "Verified"
   )
 )
 fwrite(sev_assump_dt, file.path(out_dir, "outputs", "modeling_assumptions.csv"))
+
+# Export machine-readable severity_handoff.json for forecasting (--severity-file)
+{
+  jnum <- function(x) if (length(x) == 0L || is.na(x) || !is.finite(x)) "null" else sprintf("%.6g", as.numeric(x))
+  jstr <- function(x) paste0('"', gsub('"', '\\"', as.character(x)), '"')
+  age_std_j <- if (exists("age_std_dt") && nrow(age_std_dt) > 0L) {
+    rows_j <- vapply(seq_len(nrow(age_std_dt)), function(i) {
+      r <- age_std_dt[i]
+      sprintf('    {"age_group": %s, "chr": %s, "cfr": %s}',
+              jstr(r$age_group), jnum(r$chr_pct / 100), jnum(r$cfr_pct / 100))
+    }, character(1))
+    paste0("[\n", paste(rows_j, collapse = ",\n"), "\n  ]")
+  } else "[]"
+  del_item <- function(nm, fit_obj) {
+    if (is.null(fit_obj) || !is.finite(fit_obj$mean)) return(sprintf('    "%s": null', nm))
+    sprintf('    "%s": {"shape": %s, "rate": %s, "mean_days": %s, "sd_days": %s}',
+            nm, jnum(fit_obj$p1), jnum(fit_obj$p2), jnum(fit_obj$mean), jnum(fit_obj$sd))
+  }
+  handoff_json <- paste0(
+    "{\n",
+    '  "skill": "severity-estimation",\n',
+    '  "cutoff_date": ', jstr(as.character(T_END)), ',\n',
+    '  "overall": {\n',
+    '    "cfr_pct": ', jnum(100 * cfr_gam_est), ', "cfr_lo95_pct": ', jnum(100 * cfr_gam_lo), ', "cfr_hi95_pct": ', jnum(100 * cfr_gam_hi), ',\n',
+    '    "chr_pct": ', jnum(100 * chr_est), ', "chr_lo95_pct": ', jnum(100 * chr_lo), ', "chr_hi95_pct": ', jnum(100 * chr_hi), ',\n',
+    '    "hfr_pct": ', jnum(100 * hfr_est), ', "ifr_pct": ', jnum(100 * ifr_med), ', "ihr_pct": ', jnum(100 * ihr_med), '\n',
+    '  },\n',
+    '  "by_age_standard": ', age_std_j, ',\n',
+    '  "delays_gamma": {\n',
+    paste(c(
+      del_item("onset_to_admission", if (exists("fit_oa_gamma")) fit_oa_gamma else NULL),
+      del_item("onset_to_death", fit_od_gamma),
+      del_item("onset_to_recovery", fit_or_gamma),
+      del_item("admission_to_death", if (exists("fit_ad_gamma")) fit_ad_gamma else NULL),
+      del_item("admission_to_recovery", if (exists("fit_ar_gamma")) fit_ar_gamma else NULL)
+    ), collapse = ",\n"), "\n",
+    '  }\n',
+    "}\n"
+  )
+  writeLines(handoff_json, file.path(out_dir, "outputs", "severity_handoff.json"))
+}
 
 {
   esc_md_s <- function(x) gsub("\\|", "/", as.character(x))
@@ -969,7 +1006,7 @@ meta_dt <- data.table(
   chr_primary_pct = round(100 * chr_est, 2), hfr_primary_pct = round(100 * hfr_est, 2),
   ifr_primary_pct = round(100 * ifr_med, 2), ihr_primary_pct = round(100 * ihr_med, 2),
   rho_source = rho_src, rho_med_pct = round(100 * rho_med, 1),
-  hosp_tnd_ve_pct = round(ve_hosp_pct, 1), ve_naive_crude_pct = round(ve_naive_crude_pct, 1),
+  sero_rg_applied = sero_rg_applied,
   delta_aic_chr_gam_vs_linear = round(delta_aic_chr, 1),
   delta_aic_cfr_gam_vs_linear = round(delta_aic_cfr, 1),
   gam_chr_converged = if (!is.null(gam_chr)) isTRUE(gam_chr$converged) else NA,
@@ -1076,13 +1113,12 @@ p3a <- ggplot(dens_df, aes(x = day, y = density, color = interval, fill = interv
   labs(title = "A. Clinical Progression Delay Densities (RT-Adjusted Gamma)", x = "Days from symptom onset", y = "Density") +
   theme_sev() + guides(color = guide_legend(nrow = 2), fill = guide_legend(nrow = 2))
 
-fp_chr <- rf_dt[dimension %in% c("Age group","Sex","Health zone","Calendar trend","Vaccination (TND >=18d)") & !is.na(adj_chr_or) & adj_chr_or != 1,
+fp_chr <- rf_dt[dimension %in% c("Age group","Sex","Health zone","Calendar trend") & !is.na(adj_chr_or) & adj_chr_or != 1,
                 .(term = paste0(dimension, ": ", level), est = adj_chr_or, lo = adj_chr_lo95, hi = adj_chr_hi95, outcome = "Hospitalization (OR)")]
 fp_cfr <- rf_dt[dimension %in% c("Age group","Sex","Health zone","Calendar trend") & !is.na(adj_cfr_rr) & adj_cfr_rr != 1,
                 .(term = paste0(dimension, ": ", level), est = adj_cfr_rr, lo = adj_cfr_lo95, hi = adj_cfr_hi95, outcome = "Death (RR)")]
 fp_all <- rbindlist(list(fp_chr, fp_cfr))
 if (nrow(fp_all) > 0L) {
-  fp_all[, term := sub("Vaccination \\(TND >=18d\\): Hospitalized confirmed vs Test-negative", "Vaccinated >=18d (Hosp TND)", term)]
   fp_all[, term := factor(sub("Calendar trend: ", "", term), levels = rev(unique(sub("Calendar trend: ", "", term))))]
   p3b <- ggplot(fp_all, aes(x = term, y = est, color = outcome)) +
     geom_hline(yintercept = 1.0, linetype = "dashed", color = "grey45") +
@@ -1101,13 +1137,16 @@ sens_curve <- rbindlist(sens_list)
 p3c <- ggplot(sens_curve, aes(x = rho, y = est, color = metric, fill = metric)) +
   annotate("rect", xmin = 100 * rho_lo, xmax = 100 * rho_hi, ymin = 0, ymax = Inf, fill = "#AED6F1", alpha = 0.35) +
   geom_vline(xintercept = 100 * rho_med, linetype = "dashed", color = "#1B4F72", linewidth = 0.75) +
-  geom_vline(xintercept = 100 * rho_sero_contacts, linetype = "dotted", color = "#7D3C98", linewidth = 0.75) +
   geom_ribbon(aes(ymin = lo, ymax = hi), alpha = 0.2, color = NA) + geom_line(linewidth = 1.05) +
   annotate("text", x = 100 * rho_med - 0.8, y = max(sens_curve$hi) * 0.96, label = sprintf("%s rho = %.1f%%", rho_src, 100 * rho_med), hjust = 1, size = 2.8, color = "#1B4F72", fontface = "bold") +
-  annotate("text", x = 100 * rho_sero_contacts + 0.8, y = max(sens_curve$hi) * 0.96, label = sprintf("Contacts serosurvey\n(%.1f%% ceiling)", 100 * rho_sero_contacts), hjust = 0, size = 2.8, color = "#7D3C98") +
   scale_color_manual(values = c("IFR (%)" = "#922B21", "IHR (%)" = "#D35400")) + scale_fill_manual(values = c("IFR (%)" = "#922B21", "IHR (%)" = "#D35400")) +
   scale_y_continuous(labels = function(x) paste0(x, "%")) +
   labs(title = "C. IFR & IHR Across City-Wide Infection Ascertainment (rho)", x = "Ascertainment fraction rho (%)", y = "Implied IFR / IHR (%)") + theme_sev()
+if (is.finite(rho_sero_contacts)) {
+  p3c <- p3c +
+    geom_vline(xintercept = 100 * rho_sero_contacts, linetype = "dotted", color = "#7D3C98", linewidth = 0.75) +
+    annotate("text", x = 100 * rho_sero_contacts + 0.8, y = max(sens_curve$hi) * 0.96, label = sprintf("Contacts serosurvey\n(%.1f%% ceiling)", 100 * rho_sero_contacts), hjust = 0, size = 2.8, color = "#7D3C98")
+}
 
 png(file.path(out_dir, "figures", "fig3_clinical_delays_and_risk_factors.png"), width = 11.2, height = 9.2, units = "in", res = 300)
 grid.newpage(); pushViewport(viewport(layout = grid.layout(2, 2, heights = unit(c(0.52, 0.48), "null"))))

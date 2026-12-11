@@ -206,3 +206,11 @@ Write all outputs into `output_dir` using relative paths inside generated code:
 - **Epidemiological & hospital occupancy realism**: Distinguished biological impossibilities from plausible clinical/operational exceptions (stopping universal `CRITICAL` flagging of `date_test < date_onset` and `date_admission < date_onset`), distinguished incident admissions from prevalent occupancy, added overlapping-stay checks, and required occupancy uncertainty bounds rather than naive cutoff point estimates.
 - **Granularity & clean-check separation**: Added `granularity` (`row`, `group`, `column`, `table`, `aggregate`), reported `unique_affected_records`, and separated passing `clean_checks` out of issue totals and `validation_issues.csv`.
 - **Cross-table semantics, privacy, generalizability & evaluation**: Required metadata verification of indicator/geographic semantics before cross-table comparison, added cross-table linked `date_vaccination` and demographic corroboration checks, replaced unsalted name-hash guidance with redaction or keyed pseudonymization plus automated PII leakage scans, added `schema_map`/`vocab_config` and explicit capability reporting (removing silent parameter no-ops), and expanded measurable success criteria across all evaluation dimensions.
+
+
+## Assumptions Checklist
+Record all validation assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `validation_summary.json` / `data_quality_report.md` and verify:
+- [ ] **Identifier semantics (`origin: Data-dictated`)**: `id_semantics` (`numeric` vs `opaque_string` preserving leading zeros) confirmed before flagging ID format anomalies (`handling: Sensitivity`).
+- [ ] **Fuzzy corroboration threshold (`origin: Analyst choice`)**: Non-destructive fuzzy threshold (`0.85`) used for flagging only — never auto-mutates data (`handling: Sensitivity`).
+- [ ] **Biological impossibility vs clinical exceptions (`origin: Literature/External`)**: Nosocomial/pre-symptomatic/post-onset vaccination exceptions classified distinctly from hard impossibilities (`handling: Sensitivity`).
+- [ ] **Operational thresholds & spatial authority (`origin: Analyst choice`)**: `stale_outcome_days` (14d), occupancy bounds under missing discharge dates, and authoritative GeoJSON boundary layer confirmed (`handling: Limitation`).

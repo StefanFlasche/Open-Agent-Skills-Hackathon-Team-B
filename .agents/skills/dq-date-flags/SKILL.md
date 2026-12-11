@@ -80,3 +80,11 @@ All in `outputs/03_dates/`:
 - Ambiguous numeric dates (`DD/MM/YYYY` vs `MM/DD/YYYY` where both parts `<= 12`) are flagged as `FMT_*_AMBIGUOUS` rather than silently guessed; a reviewer must confirm the source locale convention.
 - Statistical heaping detection flags days that spike sharply above their local neighbours; legitimate operational bursts (e.g. a mass campaign or catch-up clinic) can also spike and must be distinguished from batch-entry errors by a reviewer.
 - A row classified `swap_consistent` satisfies all chronological rules when two dates are swapped, but a human reviewer should still confirm that swapping is the intended remediation rather than setting conflicting dates to missing.
+
+
+## Assumptions Checklist
+Record all date-audit assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `date_rules.json` / `date_audit_log.json` and verify:
+- [ ] **Clinical exceptions vs impossibilities (`origin: Literature/External`)**: Plausible inversions (nosocomial `admission < onset`, pre-symptomatic `test < onset`, ongoing contact `last_contact > onset`) explicitly separated from chronological impossibilities (`handling: Sensitivity`).
+- [ ] **Pathogen delay bounds vs truncation (`origin: Literature/External`)**: D09 plausibility bounds match the pathogen and are distinguished from D10 right-truncation (`handling: Sensitivity`).
+- [ ] **Heaping vs operational bursts (`origin: Analyst choice`)**: Statistical date-heaping thresholds distinguish batch-entry artefacts from real outbreak or campaign surges (`handling: Bias-Analysis`).
+- [ ] **Date locale convention (`origin: Data-dictated`)**: `DD/MM` vs `MM/DD` interpretation verified from unambiguous dates and data dictionary before flagging swaps (`handling: Sensitivity`).

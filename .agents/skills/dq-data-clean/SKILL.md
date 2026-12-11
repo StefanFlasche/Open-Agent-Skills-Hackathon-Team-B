@@ -98,3 +98,11 @@ All in `outputs/05_clean_data/`:
 - Staged deduplication uses deterministic non-conflicting matching and optional bounded fuzzy name matching within blocking keys; borderline pairs where both identifier and name are missing or where fields conflict are left unmerged in `data_unresolved_log.csv` for human inspection.
 - Complementary blank recovery fills a blank cell only from a verified duplicate copy of the same record—true single-record missingness remains blank and must be reported by downstream analyses.
 - Cross-sheet `link_key_groups` match on normalized text in memory; spelling typos or non-unique names across sheets can still cause unmatched links (as flagged under D08 in `dq-dimensions`).
+
+
+## Assumptions Checklist
+Record all cleaning assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `data_cleaning_plan.json` / report and verify:
+- [ ] **Synonym & typo mappings (`origin: Analyst choice`)**: Standardisation rules never conflate distinct clinical or surveillance states (`handling: Sensitivity`).
+- [ ] **Complementary blank recovery (`origin: Analyst choice`)**: Staged merging combines only true same-person duplicates with zero conflicting non-blank fields (`handling: Sensitivity`).
+- [ ] **Fuzzy blocking bounds (`origin: Analyst choice`)**: Name blocking and edit-distance thresholds prevent merging distinct people with similar names (homonyms) (`handling: Bias-Analysis`).
+- [ ] **Irreversible PII stripping & `__link_token` (`origin: Operational`)**: Dropping PII irreversibly (instead of an encrypted vault) is acceptable, and normalized-text `__link_token` misses misspelled cross-sheet names (`handling: Limitation`).

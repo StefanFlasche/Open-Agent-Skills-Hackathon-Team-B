@@ -145,3 +145,11 @@ describes.
   run step by step with the individual skills.
 - A person must read the unresolved items in the summary before the data is
   used.
+
+
+## Assumptions Checklist
+Record all pipeline assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `transformation_log.md` or `assumptions_checklist.md` and verify:
+- [ ] **Step ordering & contract fidelity (`origin: Analyst choice`)**: Fixed step sequence is valid for this dataset and each step's output contract matches the next step's expected inputs (`handling: Sensitivity`).
+- [ ] **Pipeline track consistency (`origin: Analyst choice`)**: Modular CSV pipeline (`deduplicate-records` + `pii-redaction`) and Z3 workbook cleaning pipeline (`dq-data-clean`) are not mixed incompatibly (`handling: Limitation`).
+- [ ] **Raw-file immutability (`origin: Operational`)**: Raw source exports are never mutated in place (`handling: Sensitivity`).
+- [ ] **Human gate approvals (`origin: Operational`)**: Every dictionary ambiguity, PII decision, and validation readiness gate was explicitly confirmed by a person (`handling: Limitation`).

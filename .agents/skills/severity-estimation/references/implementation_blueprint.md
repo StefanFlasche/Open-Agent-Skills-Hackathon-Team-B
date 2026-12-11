@@ -1,4 +1,4 @@
-# Implementation Blueprint: Outbreak Severity Estimation
+# Implementation Blueprint: Clinical Severity Estimation (`severity-estimation`)
 
 This document records the exact statistical equations, coding patterns, and numerical/methodological traps discovered and solved when building the severity pipeline.
 
@@ -109,12 +109,9 @@ In `serosurvey` linked to `contacts`, contacts are actively traced—so the asce
   - For CHR: `hospitalized ~ s(age, k = 10)` with `offset = log(pmax(f_oa, 0.01))` or subsetting to complete onset-to-admission follow-up / weighting.
   - For CFR: `died ~ s(age, k = 10)` using `weights = ifelse(died == 1, 1 / (1 - p_blank_out), 1)` and `offset = log(pmax(f_od, 0.01))` so right-truncation and blanking are respected across age.
 - **Multivariable risk factors**: Fit logistic regressions for CHR and CFR (and Poisson/log-binomial or logistic for HFR across hospital tiers) adjusting for `age_group + sex + health_zone + onset_period`.
-- **Causal VE against hospitalized disease (Hospitalized TND)**:
-  - Cases: hospitalized confirmed cases (`case_type == "Confirmed case" & !is.na(hospital)`).
-  - Controls: test-negative non-cases (`case_type == "Not a case"`).
-  - Exposure: `vacc_18d = (!is.na(date_vaccination) & (date_onset - date_vaccination) >= 18)`.
-  - **Critical bias fix**: Patients with `date_vaccination > date_onset` (vaccinated after illness onset) **must be kept in the unvaccinated-at-onset reference group** (`vacc_18d = FALSE`), not dropped or coded as vaccinated; otherwise post-illness deferral bias creates a spurious negative or inflated VE.
-  - Adjust for `age_group + sex + health_zone + onset_week`, and compute $\text{VE} = (1 - \text{OR}_{\text{adj}}) \times 100\%$.
+- **Clean Domain Boundary (No Embedded VE):** Causal vaccine effectiveness (including Hospitalized TND VE) is strictly delegated to `intervention-effectiveness`. Do NOT embed TND VE or crude VE inside `severity-estimation`.
+- **No Invented Serosurvey Assay Se/Sp:** Apply Rogan-Gladen contact-prevalence adjustment ONLY when `--sero-se` and `--sero-sp` are explicitly supplied via CLI.
+- **Machine-Readable Handoff:** Export `outputs/severity_handoff.json` (overall & age-stratified CHR/CFR + Gamma delay parameters) for `forecasting --severity-file`.
 
 ---
 
@@ -139,6 +136,5 @@ Every severity run exports `outputs/severity_benchmarks.csv` quantifying exact b
 2. **CHR vs Naive `date_admission` CHR** (blanked admission dates + right-truncation).
 3. **HFR vs Naive All-Admitted HFR** (pending hospital outcomes + blanking).
 4. **RT-Adjusted Onset→Death vs Naive Sample Mean** (right-truncation compression bias).
-5. **Causal Hospitalized TND VE ($\ge 18$d) vs Naive Crude Line-List VE** (confounding by reactive targeting + post-onset deferral).
-6. **Staged 7-Key Dedup vs Naive Exact `unique()` Dedup** (partial-blanking duplicates).
-7. **U-Shaped Age GAM vs Naive Linear-Age GLM** (`delta_AIC` for both CHR and CFR).
+5. **Staged 7-Key Dedup vs Naive Exact `unique()` Dedup** (partial-blanking duplicates).
+6. **U-Shaped Age GAM vs Naive Linear-Age GLM** (`delta_AIC` for both CHR and CFR).

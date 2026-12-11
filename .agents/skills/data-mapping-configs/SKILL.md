@@ -110,3 +110,11 @@ Turn extracted CSV files into validated, human-confirmed per-dataset column mapp
 - **Mapping is not cleaning.** This skill defines target column names, types, PII flags, and required reference lookups; downstream cleaning skills apply the actual value standardisation and deduplication.
 - **YAML requires PyYAML.** JSON is the zero-dependency default (and valid YAML 1.2). Install `pyyaml` only with user agreement if YAML output is required.
 - **Heuristics are not infallible.** Abbreviation expansion, type inference, PII flags, and reference suggestions are starting proposals — a person must review every ambiguity, confirm domain semantics (especially across joined tables), and verify PII flags before configs are used downstream.
+
+
+## Assumptions Checklist
+Record all mapping assumptions (with `origin`, `handling`, `impact_if_violated`, `reviewer_check`, and `status`) in `file_mappings/` `decisions[]` and verify:
+- [ ] **Abbreviated header semantics (`origin: Data-dictated`)**: Every ambiguous column (e.g. `ward` = case vs contact residence) resolved with the user rather than guessed (`handling: Limitation`).
+- [ ] **Identifier semantics (`origin: Data-dictated`)**: `id` and code columns classified explicitly as `opaque_string` (preserving leading zeros) vs `numeric` (`handling: Sensitivity`).
+- [ ] **PII vs quasi-identifier classification (`origin: Operational`)**: All direct PII fields marked `contains_pii: true` and quasi-identifiers (age, sex, ward, dates) documented (`handling: Bias-Analysis`).
+- [ ] **Table role & reference authority (`origin: Data-dictated`)**: Each table classified accurately as `transactional`, `reference`, or `metadata`, with authoritative reference sources confirmed (`handling: Limitation`).

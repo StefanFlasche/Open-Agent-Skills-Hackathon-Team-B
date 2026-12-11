@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Automated 10-Criterion Verification Gate for Skill: outbreak-forecast
-# Exits 0 only if all 10 criteria PASS.
+# Automated 12-Criterion Verification Gate for Skill: forecasting
+# Exits 0 only if all 12 criteria PASS (or SKIP [N/A] for absent dimensions).
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -109,12 +109,12 @@ c2_ok <- FALSE; c2_msg <- "parameter_estimates.csv missing"
 if (file.exists(file.path(out_dir, "outputs", "parameter_estimates.csv"))) {
   pe <- fread(file.path(out_dir, "outputs", "parameter_estimates.csv"))
   has_si  <- any(grepl("Serial interval", pe$parameter, ignore.case = TRUE))
-  has_ve  <- (!is_tier2 || !has_vacc_c) || any(grepl("Causal VE", pe$parameter, ignore.case = TRUE))
+  has_ve  <- (!is_tier2 || !has_vacc_c) || any(grepl("VE|Vaccine effectiveness", pe$parameter, ignore.case = TRUE))
   has_cfr <- (!is_tier2 || !has_out_c)  || any(grepl("adjusted CFR", pe$parameter, ignore.case = TRUE))
   has_ser <- (!is_tier2 || !has_sero_c) || any(grepl("Serosurvey", pe$parameter, ignore.case = TRUE))
   has_r0  <- any(grepl("Basic reproduction number", pe$parameter, ignore.case = TRUE))
   c2_ok   <- has_si && has_ve && has_cfr && has_ser && has_r0
-  c2_msg  <- sprintf("SI=%s; causal_VE=%s; adj_CFR=%s; serosurvey=%s; R0=%s (%d total params)",
+  c2_msg  <- sprintf("SI=%s; VE_prior_handoff=%s; adj_CFR=%s; serosurvey=%s; R0=%s (%d total params)",
                      has_si, has_ve, has_cfr, has_ser, has_r0, nrow(pe))
 }
 add_check(2L, "Empirical parameter estimation", c2_ok, c2_msg)
@@ -159,29 +159,29 @@ if (file.exists(file.path(out_dir, "outputs", "run_metadata.csv"))) {
 }
 add_check(4L, "Posterior convergence & historical calibration", c4_ok, c4_msg)
 
-# 5. Exact Rt trajectory present with finite positive 95% CrIs + dual Cori & EpiNow2 cross-check
+# 5. Internal Rt trajectory, horizon regime separation & optional upstream rt-estimation cross-check
 c5_ok <- FALSE; c5_msg <- "daily_city_forecast.csv missing"
 if (file.exists(file.path(out_dir, "outputs", "daily_city_forecast.csv"))) {
   dd <- fread(file.path(out_dir, "outputs", "daily_city_forecast.csv"))
   fc <- dd[period == "Forecast"]
   rt_ok <- all(is.finite(fc$rt_med) & is.finite(fc$rt_lo95) & is.finite(fc$rt_hi95) &
                fc$rt_lo95 > 0 & fc$rt_lo95 <= fc$rt_med & fc$rt_med <= fc$rt_hi95)
+  reg_ok <- "forecast_regime" %in% names(dd) && any(grepl("Operational Forecast", fc$forecast_regime))
   rtc_path <- file.path(out_dir, "outputs", "rt_comparison.csv")
-  dual_ok <- FALSE; dual_str <- "rt_comparison.csv missing"
-  if (file.exists(rtc_path)) {
-    rtc <- fread(rtc_path)[period == "Observed"]
-    en_ok <- "epinow2_rt_med" %in% names(rtc) && sum(is.finite(rtc$epinow2_rt_med) & rtc$epinow2_rt_med > 0) >= 7L
-    co_ok <- "cori_rt_med" %in% names(rtc) && sum(is.finite(rtc$cori_rt_med) & rtc$cori_rt_med > 0) >= 7L
-    dual_ok <- en_ok && co_ok
-    en_last <- if (en_ok) tail(rtc$epinow2_rt_med[is.finite(rtc$epinow2_rt_med)], 1L) else NA_real_
-    co_last <- if (co_ok) tail(rtc$cori_rt_med[is.finite(rtc$cori_rt_med)], 1L) else NA_real_
-    dual_str <- sprintf("EpiNow2=%.2f, Cori=%.2f", en_last, co_last)
+  rtc_ok <- file.exists(rtc_path) && nrow(fread(rtc_path)) >= nrow(fc)
+  up_str <- "none (standalone)"
+  if (rtc_ok) {
+    rtc <- fread(rtc_path)
+    if ("upstream_rt_med" %in% names(rtc) && any(is.finite(rtc$upstream_rt_med))) {
+      up_last <- tail(rtc$upstream_rt_med[is.finite(rtc$upstream_rt_med)], 1L)
+      up_str <- sprintf("upstream rt-estimation=%.2f", up_last)
+    }
   }
-  c5_ok <- rt_ok && dual_ok
-  c5_msg <- sprintf("Primary=%.2f->%.2f [%.2f-%.2f]; %s; dual_ok=%s",
-                    fc$rt_med[1], tail(fc$rt_med, 1), tail(fc$rt_lo95, 1), tail(fc$rt_hi95, 1), dual_str, dual_ok)
+  c5_ok <- rt_ok && reg_ok && rtc_ok
+  c5_msg <- sprintf("Internal Rt=%.2f->%.2f [%.2f-%.2f]; horizon_regime=%s; %s",
+                    fc$rt_med[1], tail(fc$rt_med, 1), tail(fc$rt_lo95, 1), tail(fc$rt_hi95, 1), reg_ok, up_str)
 }
-add_check(5L, "Exact Rt trajectory & Cori/EpiNow2 cross-check", c5_ok, c5_msg)
+add_check(5L, "Internal Rt & horizon regime separation", c5_ok, c5_msg)
 
 # 6. Out-of-sample hindcast validation & proper scoring rules
 c6_ok <- FALSE; c6_msg <- "run_metadata.csv or forecast_benchmarks.csv missing"
@@ -334,7 +334,7 @@ if (n_reg_cap <= 1L || is_tier0 || is_tier1b) {
 res_dt <- rbindlist(checks)
 fwrite(res_dt, file.path(out_dir, "verification_summary.csv"))
 
-cat("\n================ OUTBREAK-FORECAST VERIFICATION SCORECARD ================\n")
+cat("\n================== FORECASTING VERIFICATION SCORECARD ==================\n")
 for (i in seq_len(nrow(res_dt))) {
   cat(sprintf("[%s] %2d. %s -- %s\n", res_dt$status[i], res_dt$id[i], res_dt$criterion[i], res_dt$detail[i]))
 }

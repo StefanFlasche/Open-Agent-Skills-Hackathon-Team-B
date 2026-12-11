@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Automated 12-Criterion Verification Gate for Skill: outbreak-nowcast
+# Automated 12-Criterion Verification Gate for Skill: nowcasting
 # Maps 1-to-1 to Success Criteria N1-N12 in SKILL.md. Exits 0 iff 0 FAIL.
 # ==============================================================================
 
@@ -40,13 +40,13 @@ n_reg_c <- if (!is.null(caps) && "n_regions" %in% names(caps)) as.integer(caps$n
 
 # N1: Required artifacts present
 req_csv <- c(
-  "daily_nowcast.csv", "reporting_delay_distribution.csv", "nowcast_benchmarks.csv",
-  "rt_comparison.csv", "sensitivity_and_scenarios.csv", "data_capabilities.csv",
+  "daily_nowcast.csv", "nowcast_draws.csv", "reporting_delay_distribution.csv", "nowcast_benchmarks.csv",
+  "sensitivity_and_scenarios.csv", "data_capabilities.csv",
   "modeling_choices.csv", "modeling_assumptions.csv", "run_metadata.csv"
 )
 if (n_reg_c > 1L) req_csv <- c(req_csv, "regional_nowcast.csv")
 req_png <- c(
-  "fig1_nowcast_epi_curve_and_rt.png",
+  "fig1_nowcast_epi_curve_and_completeness.png",
   "fig2_reporting_delay_triangle_and_drift.png",
   "fig3_retrospective_validation_and_zones.png"
 )
@@ -158,19 +158,20 @@ if (file.exists(bm_p)) {
   add_check("N8", "Nowcast skill beats naive baselines", FALSE, "nowcast_benchmarks.csv missing")
 }
 
-# N9: Dual real-time Rt cross-check (EpiNow2 + Cori on nowcast vs naive raw Cori)
-rtc_p <- file.path(out_dir, "outputs", "rt_comparison.csv")
-if (file.exists(rtc_p)) {
-  rtc <- fread(rtc_p)
-  en_ok <- sum(is.finite(rtc$epinow2_rt_med) & rtc$epinow2_rt_med > 0) >= 7L
-  co_ok <- sum(is.finite(rtc$cori_rt_med) & rtc$cori_rt_med > 0) >= 7L
-  en_last <- if (en_ok) tail(rtc$epinow2_rt_med[is.finite(rtc$epinow2_rt_med)], 1L) else NA_real_
-  co_last <- if (co_ok) tail(rtc$cori_rt_med[is.finite(rtc$cori_rt_med)], 1L) else NA_real_
-  rn_last <- tail(rtc$naive_raw_cori_rt_med[is.finite(rtc$naive_raw_cori_rt_med)], 1L)
-  add_check("N9", "Dual real-time Rt (EpiNow2 & Cori)", en_ok && co_ok,
-            sprintf("EpiNow2=%.2f, Cori(nowcast)=%.2f vs Naive Cori(raw)=%.2f", en_last, co_last, rn_last))
+# N9: Joint posterior draw & 9-quantile handoff integrity (for rt-estimation & forecasting)
+dr_p <- file.path(out_dir, "outputs", "nowcast_draws.csv")
+if (file.exists(dr_p) && file.exists(dn_p)) {
+  dr <- fread(dr_p)
+  dn_q <- fread(dn_p)
+  qcols <- paste0("nb_gam_", c("q01", "q025", "q05", "q25", "q50", "q75", "q95", "q975", "q99"))
+  has_cols <- all(c("draw_id", "reference_date", "count") %in% names(dr)) && all(qcols %in% names(dn_q))
+  n_dr <- if (has_cols) length(unique(dr$draw_id)) else 0L
+  fin_dr <- has_cols && all(is.finite(dr$count) & dr$count >= 0)
+  mono_q <- has_cols && all(apply(as.matrix(dn_q[, ..qcols]), 1, function(v) all(diff(v) >= -1e-6)))
+  add_check("N9", "Joint posterior draws & 9-quantile handoff", has_cols && n_dr >= 200L && fin_dr && mono_q,
+            sprintf("draws=%d (>=200), finite=%s, 9q_monotonic=%s (ready for rt-estimation)", n_dr, fin_dr, mono_q))
 } else {
-  add_check("N9", "Dual real-time Rt (EpiNow2 & Cori)", FALSE, "rt_comparison.csv missing")
+  add_check("N9", "Joint posterior draws & 9-quantile handoff", FALSE, "nowcast_draws.csv or daily_nowcast.csv missing")
 }
 
 # N10: Sensitivity completeness
@@ -212,7 +213,7 @@ if (n_reg_c <= 1L) {
 res_dt <- rbindlist(checks)
 fwrite(res_dt, file.path(out_dir, "verification_summary.csv"))
 
-cat("\n=== OUTBREAK-NOWCAST VERIFICATION (12 CRITERIA) ===\n")
+cat("\n=== NOWCASTING VERIFICATION (12 CRITERIA) ===\n")
 for (i in seq_len(nrow(res_dt))) {
   cat(sprintf("[%-4s] %-3s %-40s | %s\n", res_dt$status[i], res_dt$id[i], res_dt$criterion[i], res_dt$detail[i]))
 }

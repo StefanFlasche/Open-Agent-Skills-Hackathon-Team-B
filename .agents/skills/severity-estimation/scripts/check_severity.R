@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
-# Automated 10-Criterion Verification Script for Skill: outbreak-severity
-# Maps 1-to-1 to Success Criteria S1-S10 in SKILL.md. Exits 0 iff all 10 PASS.
+# Automated 12-Criterion Verification Script for Skill: severity-estimation
+# Maps 1-to-1 to Success Criteria S1-S12 in SKILL.md. Exits 0 iff 0 FAIL.
 # ==============================================================================
 
 suppressPackageStartupMessages(library(data.table))
@@ -52,13 +52,15 @@ req_png <- c(
 csv_paths <- file.path(out_dir, "outputs", req_csv)
 png_paths <- file.path(out_dir, "figures", req_png)
 assump_md_path <- file.path(out_dir, "modeling_assumptions.md")
+handoff_path   <- file.path(out_dir, "outputs", "severity_handoff.json")
 assump_md_ok <- file.exists(assump_md_path) && file.info(assump_md_path)$size > 200
+handoff_ok   <- file.exists(handoff_path) && file.info(handoff_path)$size > 50
 miss_csv  <- req_csv[!file.exists(csv_paths) | file.info(csv_paths)$size <= 10]
 miss_png  <- req_png[!file.exists(png_paths) | file.info(png_paths)$size <= 1000]
 add_check("S1", "Required artifacts present",
-          length(miss_csv) == 0L && length(miss_png) == 0L && assump_md_ok,
-          if (length(miss_csv) == 0L && length(miss_png) == 0L && assump_md_ok) "11 CSVs + modeling_assumptions.md + 3 PNGs present"
-          else paste("Missing/empty:", paste(c(miss_csv, miss_png, if (!assump_md_ok) "modeling_assumptions.md"), collapse = ", ")))
+          length(miss_csv) == 0L && length(miss_png) == 0L && assump_md_ok && handoff_ok,
+          if (length(miss_csv) == 0L && length(miss_png) == 0L && assump_md_ok && handoff_ok) "11 CSVs + severity_handoff.json + modeling_assumptions.md + 3 PNGs present"
+          else paste("Missing/empty:", paste(c(miss_csv, miss_png, if (!assump_md_ok) "modeling_assumptions.md", if (!handoff_ok) "severity_handoff.json"), collapse = ", ")))
 
 # S2: Zero PII leakage
 pii_cols <- c("case_name", "from", "to", "contact_name", "named_by", "id")
@@ -217,21 +219,19 @@ if (file.exists(csv_paths[6]) && file.exists(csv_paths[7])) {
   add_check("S8", "Death reconciliation clean", FALSE, "reconciliation or metadata CSV missing")
 }
 
-# S9: IFR/IHR sensitivity grid & causal TND VE (capability-adaptive)
+# S9: IFR/IHR sensitivity grid & multivariable clinical risk factors (capability-adaptive; VE delegated to intervention-effectiveness)
 if (file.exists(csv_paths[5]) && file.exists(csv_paths[4])) {
   sens <- fread(csv_paths[5])
   rf   <- fread(csv_paths[4])
   sens_ok <- nrow(sens) >= 10L && all(is.finite(sens$ifr_pct)) && (!has_hosp_c || all(is.finite(sens$ihr_pct)))
-  tnd_row <- rf[grepl("TND", dimension, ignore.case = TRUE)]
-  tnd_ok  <- (!has_vacc_c) || (nrow(tnd_row) >= 1L && is.finite(tnd_row$adj_chr_or[1]))
   rf_ok   <- (!has_age_c) || ("Age group" %in% rf$dimension)
-  tnd_val <- if (nrow(tnd_row) >= 1L && is.finite(tnd_row$adj_chr_or[1])) (1 - tnd_row$adj_chr_or[1]) * 100 else NA_real_
-  add_check("S9", "IFR/IHR sensitivity & causal TND VE",
-            sens_ok && tnd_ok && rf_ok,
-            sprintf("sensitivity_rows=%d; risk_factor_rows=%d; Hosp TND VE=%s",
-                    nrow(sens), nrow(rf), if (is.finite(tnd_val)) sprintf("%.1f%%", tnd_val) else "N/A"))
+  no_ve   <- !any(grepl("TND", rf$dimension, ignore.case = TRUE))
+  add_check("S9", "IFR/IHR sensitivity & clinical risk factors",
+            sens_ok && rf_ok && no_ve,
+            sprintf("sensitivity_rows=%d; risk_factor_rows=%d; no_embedded_VE=%s",
+                    nrow(sens), nrow(rf), no_ve))
 } else {
-  add_check("S9", "IFR/IHR sensitivity & causal TND VE", FALSE, "sensitivity or risk_factors CSV missing")
+  add_check("S9", "IFR/IHR sensitivity & clinical risk factors", FALSE, "sensitivity or risk_factors CSV missing")
 }
 
 # S10: Visual & report integrity
@@ -281,29 +281,22 @@ if (file.exists(csv_paths[8])) {
   add_check("S11", "Naive-vs-calibrated bias audit", FALSE, "severity_benchmarks.csv missing")
 }
 
-# S12: Non-linear age GAM & causal TND VE beat naive baselines (capability-adaptive)
-if (!has_age_c && !has_vacc_c) {
-  add_check("S12", "Age GAM & causal VE beat naive", TRUE, "N/A — age and vaccination columns absent in input data", skip = TRUE)
+# S12: Non-linear age GAM beats naive linear-age GLM (capability-adaptive)
+if (!has_age_c) {
+  add_check("S12", "Non-linear age GAM beats linear GLM", TRUE, "N/A — age column absent in input data", skip = TRUE)
 } else if (file.exists(csv_paths[7])) {
   meta <- fread(csv_paths[7])
-  gam_ok <- (!has_age_c) || (
-    is.finite(meta$delta_aic_cfr_gam_vs_linear[1]) && meta$delta_aic_cfr_gam_vs_linear[1] < -2 &&
+  gam_ok <- is.finite(meta$delta_aic_cfr_gam_vs_linear[1]) && meta$delta_aic_cfr_gam_vs_linear[1] < -2 &&
     (!has_hosp_c || (is.finite(meta$delta_aic_chr_gam_vs_linear[1]) && meta$delta_aic_chr_gam_vs_linear[1] < -10))
-  )
-  ve_ok <- (!has_vacc_c) || (
-    is.finite(meta$hosp_tnd_ve_pct[1]) && is.finite(meta$ve_naive_crude_pct[1]) &&
-    meta$hosp_tnd_ve_pct[1] > meta$ve_naive_crude_pct[1]
-  )
-  add_check("S12", "Age GAM & causal VE beat naive", gam_ok && ve_ok,
-            sprintf("dAIC_CHR=%s, dAIC_CFR=%s; Causal VE=%s vs Crude VE=%s",
-                    meta$delta_aic_chr_gam_vs_linear[1], meta$delta_aic_cfr_gam_vs_linear[1],
-                    meta$hosp_tnd_ve_pct[1], meta$ve_naive_crude_pct[1]))
+  add_check("S12", "Non-linear age GAM beats linear GLM", gam_ok,
+            sprintf("dAIC_CHR=%s, dAIC_CFR=%s",
+                    meta$delta_aic_chr_gam_vs_linear[1], meta$delta_aic_cfr_gam_vs_linear[1]))
 } else {
-  add_check("S12", "Age GAM & causal VE beat naive", FALSE, "run_metadata.csv missing")
+  add_check("S12", "Non-linear age GAM beats linear GLM", FALSE, "run_metadata.csv missing")
 }
 
 # Summary printout
-cat(sprintf("\n=== OUTBREAK-SEVERITY VERIFICATION (%d CRITERIA) ===\n", length(checks)))
+cat(sprintf("\n=== SEVERITY-ESTIMATION VERIFICATION (%d CRITERIA) ===\n", length(checks)))
 n_pass <- 0L; n_skip <- 0L; n_fail <- 0L
 for (ck in checks) {
   if (ck$status == "PASS") n_pass <- n_pass + 1L
