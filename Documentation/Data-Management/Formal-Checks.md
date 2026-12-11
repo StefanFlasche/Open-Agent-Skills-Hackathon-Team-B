@@ -1,6 +1,6 @@
 # Formal Checks
 
-How the Domain 1 skills check their own output files with Z3 before they write the readable version. Status: **Proposed** (P9 in the [Decision Log](../Project/Decision-Log.md)). Written 10 December 2026.
+How the Domain 1 skills check their own output files with Z3 before they write the readable version. Status: **Proposed** (P9 in the [Decision Log](../Project/Decision-Log.md)). Written 10 December 2026; required checks added the same day.
 
 [[_TOC_]]
 
@@ -46,6 +46,9 @@ The agent may fix the structured file where it misstates the briefing or the dat
 | Rule | In words |
 |---|---|
 | Coverage | Every column is checked on every dimension that applies to its kind, and every sheet on every sheet-level dimension, or the gap is marked not applicable with a reason |
+| Required checks | Every date column is checked for days with far more records than the days around them (batch entry, default dates); every name and id column for typing errors, between copies of the same record or against another sheet listing the same people; every sheet of people for duplicates in stages, so that a copy with a blank or misspelt id or name is still found. Each, or a reason why it does not apply |
+| Parameters | Settings of those checks are in sensible bounds, and a check that looks inside duplicate groups uses exactly the groups the duplicate check reports |
+| References | Every column read from another sheet exists |
 | Consistent | Allowed ranges on one column overlap; allowed-value lists on one column share a value; no allowed date lies after the data extract; the date ranges and date orders of a sheet can all hold for one record at once |
 | Findings | Every check has exactly one finding, and its status agrees with its count |
 | Privacy | No finding shows a value from a column that identifies people |

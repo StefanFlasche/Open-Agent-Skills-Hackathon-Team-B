@@ -17,6 +17,9 @@ Things we do not know yet. When one is answered, record the answer in the [Decis
 | T8 | Who on the team owns what? | Nothing on the roadmap has an owner yet. | Assign at the next team check-in. |
 | T10 | Will Domains 2 to 4 read Domain 1's output files (`aims.json`, `dq_findings.csv`), and should they adopt the same formal check? | Decides which file formats and paths must stay stable. | Read the files where useful; adopting the check is optional. See [Formal Checks](../Data-Management/Formal-Checks.md#using-the-pattern-in-other-domains). |
 | T11 | Should the Domain 1 cleaning skill use the staged de-duplication rule on [Data Quality](../Data/Data-Quality.md#proposed-rule)? | One rule across domains gives the same record counts everywhere. | Yes, unless testing on the raw file shows it needs changing. |
+| T12 | Who holds the PII vault key, and where is its backup? | Without the key the vault cannot be opened. With it, every pseudonym can be linked back to a person. | One named person keeps it, with one backup outside the repository. Nobody sends it with the data. |
+| T13 | Should record identifiers (`linelist.id`, `serosurvey.participant_id`) stay pseudonymised? | They are not names, but they link a row to the source system. The redaction pseudonymised them by default. | Keep them pseudonymised. Duplicates still show, because equal identifiers get equal pseudonyms. |
+| T14 | The extracted CSVs were committed with names (pull request #8) before redaction. Do we remove them from git history, or git-ignore `extracted_files/`? | Committing the redacted files does not remove the names from history. | Ask the organisers (the names are fictional), and git-ignore `extracted_files/` from now on. |
 
 ## For the organisers or the CSO
 
