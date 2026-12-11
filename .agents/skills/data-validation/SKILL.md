@@ -7,7 +7,7 @@ description: Perform comprehensive, read-only epidemiological dataset validation
 
 Perform a read-only, reproducible quality audit of epidemiological surveillance datasets, supporting tables, and spatial boundaries. This skill **diagnoses and reports** data issues without altering source files or performing data cleaning.
 
-> **Role in `data-management-pipeline` vs `dq-dimensions`:** `dq-dimensions` is the pre-cleaning 12-dimension profiling gate (Step 2b, feeding `dq-date-flags`/`dq-date-clean`/`dq-data-clean`). `data-validation` is the **Step 7 post-cleaning / pre-export validation & cross-table/spatial readiness gate** (consuming cleaned, deduplicated, and pseudonymised CSVs from `outputs/07_pii_redacted/` or `outputs/06_deduplication/`, writing to `outputs/08_validation/`, and emitting `readiness_gate` before Step 8 `export-data`). It also works standalone on raw or processed workbooks.
+> **Role in `data-management-pipeline` vs `dq-dimensions`:** `dq-dimensions` is the pre-cleaning 12-dimension profiling gate (Step 2b, feeding `dq-date-flags`/`dq-date-clean`/`dq-data-clean`). `data-validation` is the **Step 7 post-cleaning / pre-export validation & cross-table/spatial readiness gate** (consuming cleaned, deduplicated, and pseudonymised CSVs from `outputs/09_pii/` or `outputs/08_dedup/`, writing to `outputs/11_validation/`, and emitting `readiness_gate` before Step 8 `export-data`). It also works standalone on raw or processed workbooks.
 
 ## Inputs
 
@@ -19,7 +19,7 @@ Perform a read-only, reproducible quality audit of epidemiological surveillance 
 | `spatial_paths` | Optional | One or more `.geojson`, `.json`, or `.gpkg` files | Administrative boundary files (lower-level and higher-level polygons with population/area attributes). Auto-discovered in the data directory if omitted; report explicitly if `.gpkg` support requires an uninstalled driver. |
 | `data_dictionary` | Optional | Sheet/table name or file path | Metadata table mapping `(table/sheet, column, description)`. Auto-detected from sheets named `*dictionary*` or `*metadata*` when present. |
 | `reference_dataset` | Optional | File path | Optional comparison dataset (e.g., a cleaned version) for structured schema/value/issue diffing. Must be genuinely implemented when supplied (never a silent no-op), while standalone validation MUST succeed without any reference file. |
-| `schema_map` | Optional | File path (`.json`/`.yaml`) or inline mapping | Optional mapping from physical dataset column names and table names to canonical semantic roles (overrides or extends metadata-driven inference). In `data-management-pipeline`, load confirmed configs from `file_mappings/*.json` (Step 2). |
+| `schema_map` | Optional | File path (`.json`/`.yaml`) or inline mapping | Optional mapping from physical dataset column names and table names to canonical semantic roles (overrides or extends metadata-driven inference). In `data-management-pipeline`, load confirmed configs from `outputs/03_mapping/*.json` (Step 2). |
 | `vocab_config` | Optional | File path (`.json`/`.yaml`) or inline mapping | Optional canonical value sets and synonym/abbreviation rules per semantic field (extends dictionary/frequency-based inference). |
 | `id_semantics` | Optional | Enum (`auto`, `numeric`, `opaque_string`) | Controls identifier normalization: strip leading zeros **only** when identifier semantics represent numeric integers (`numeric`, or `auto` when verified from dictionary/value pattern without fixed-width string risk); default avoids altering potentially significant leading zeros in opaque string codes. |
 | `fuzzy_threshold` | Optional | Float (`0.0–1.0`, default `0.85`) | Similarity threshold for non-destructive fuzzy name matching within demographic/temporal blocks (set `1.0` to disable fuzzy matching). |
@@ -28,8 +28,8 @@ Perform a read-only, reproducible quality audit of epidemiological surveillance 
 | `outbreak_start_date` | Optional | ISO date (`YYYY-MM-DD`) | Earliest expected target-disease onset date, if known. In `data-management-pipeline`, read `study_start` from `outputs/01_aims/aims.json` if present; never hardcode; stratify early-date flags by case classification. |
 | `stale_outcome_days` | Optional | Integer (default `14`) | Days elapsed from hospital admission to cutoff after which an open/pending stay without outcome or outcome date is flagged for follow-up. |
 | `serosurvey_window_days` | Optional | Pair `[min, max]` | Expected sampling interval after last contact; derive from data dictionary/metadata when present or apply only when configured/documented. |
-| `output_dir` | Optional | Directory path | Directory for validation artifacts (`outputs/08_validation/` when run inside `data-management-pipeline`; defaults to `./validation_outputs/` standalone). |
-| `pii_columns` | Optional | List of column names | Personal identifier columns (plus any columns flagged `contains_pii: true` in `file_mappings/*.json` or metadata/dictionary) to redact/pseudonymize in logs and verify redacted in post-Step 5 runs. |
+| `output_dir` | Optional | Directory path | Directory for validation artifacts (`outputs/11_validation/` when run inside `data-management-pipeline`; defaults to `./validation_outputs/` standalone). |
+| `pii_columns` | Optional | List of column names | Personal identifier columns (plus any columns flagged `contains_pii: true` in `outputs/03_mapping/*.json` or metadata/dictionary) to redact/pseudonymize in logs and verify redacted in post-Step 5 runs. |
 
 ## Tools and resources
 
