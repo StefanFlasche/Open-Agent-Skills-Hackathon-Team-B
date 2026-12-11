@@ -64,6 +64,35 @@ from chance and would not shrink with more data".
   noise (e.g. negative binomial around the expected counts). Projections
   shown with only parameter uncertainty look misleadingly precise.
 
+### Bootstrap (any estimator)
+Resample the units of independent observation (individuals, or clusters
+such as households or facilities if observations within them are
+dependent), rerun the whole analysis including data-dependent choices, and
+take percentiles. Use ≥ 1000 resamples; bias-corrected (BCa) intervals for
+skewed estimators. Do not bootstrap individuals from clustered data.
+
+### Missing data
+- Complete-case analysis is unbiased only if missingness does not depend on
+  the outcome given covariates; state the assumption.
+- Multiple imputation: m imputed datasets (m ≥ 100 × fraction of missing
+  information is a good rule), analyse each, pool with Rubin's rules
+  (`pool_imputations.R`): Q̄ = mean estimate, T = W + (1 + 1/m)·B where W is
+  the mean within-imputation variance and B the between-imputation variance.
+- In simulation-based analyses, impute within each draw instead.
+- Sensitivity: missing-not-at-random scenarios (delta adjustment: shift
+  imputed values by a plausible amount and see if the conclusion changes).
+
+### Clustering and survey weights
+- Cluster-robust (sandwich) standard errors or random effects for
+  dependence; design-based variance (linearisation or replicate weights) for
+  complex surveys; Kish effective sample size n_eff = (Σw)² / Σw² for
+  quick checks.
+
+### Delta method
+For a smooth function g of estimates θ with covariance Σ: Var(g) ≈ ∇g' Σ ∇g.
+Adequate for large samples; use simulation for ratios with uncertain
+denominators, thresholds, or strongly skewed quantities.
+
 ## 3. How many draws
 
 Monte Carlo standard error of a quantile q_p ≈ √(p(1−p)/N) / f(q_p).

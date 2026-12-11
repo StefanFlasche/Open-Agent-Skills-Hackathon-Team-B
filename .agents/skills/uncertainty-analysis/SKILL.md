@@ -1,185 +1,173 @@
 ---
 name: uncertainty-analysis
-description: Handles uncertainty in any epidemic modelling or estimation task
-  (Rt, growth, projections, severity, intervention effects, scenario models).
-  Builds an uncertainty register, propagates parameter-input and
-  statistical-fitting uncertainty jointly into every output (Monte Carlo,
-  Latin hypercube, posterior or bootstrap draws, correlations kept), and
-  examines what the intervals do not contain - structural uncertainty from
-  model choice and other assumptions - with sensitivity, scenario and
-  multi-model analyses. Language-agnostic method rules; R tools that exchange
-  CSV files so models in any language can use them. Use when a model output
-  needs an uncertainty interval, when parameters come from the literature or
-  from a previous fit, when asked for sensitivity analysis, tornado plots,
-  scenario or what-if analysis, model comparison or ensembles, or "how sure
-  are we".
+description: General, method-independent handling of uncertainty for any
+  quantitative analysis - descriptive statistics and proportions,
+  regression and association (risk factors, vaccine effectiveness), survival
+  and severity, transmission (Rt, growth), forecasts and projections,
+  intervention and scenario models, decision and cost-effectiveness models,
+  surveys. Builds an uncertainty register; propagates parameter-input,
+  statistical-fitting and missing-data uncertainty jointly into every output
+  (Monte Carlo, Latin hypercube, posterior or bootstrap draws, Rubin's rules,
+  correlations kept); and examines what the intervals do not contain -
+  structural uncertainty from model choice, assumptions, confounding and
+  misclassification - with sensitivity, scenario, multi-model and
+  quantitative bias analyses. Use with or after any analysis skill, when a
+  result needs an uncertainty interval, when inputs come from the literature
+  or a previous fit, or when asked for sensitivity analysis, scenarios,
+  model comparison, bias analysis or "how sure are we".
 ---
 
-# Uncertainty analysis for modelling tasks
+# Uncertainty analysis
 
-A model output is only useful with an honest statement of how wrong it could
-be. Two rules:
-1. **Propagate** every quantifiable uncertainty - in parameter inputs and in
-   the statistical fit - jointly through to the outputs. Never plug in point
-   estimates where a distribution is known.
-2. **Explore** what cannot be put in one interval - the choice of model
-   structure and other assumptions - with sensitivity, scenario and
-   multi-model analyses, and report how the conclusion depends on them.
+A result is only useful with an honest statement of how wrong it could be.
+This skill applies to any analysis; it sits above method skills (for example
+`rt-estimation`) and is used after or alongside them. Two rules:
+
+1. **Propagate** every uncertainty that can be quantified - parameter inputs,
+   statistical fitting, missing data - jointly through to the outputs. Never
+   plug in point estimates where a distribution is known.
+2. **Explore** what cannot be put in one interval - model choice, analytic
+   choices, untestable assumptions, confounding, misclassification - with
+   sensitivity, scenario, multi-model and bias analyses, and report whether
+   the conclusion depends on them.
 
 Method rules are in `references/` as formulas and pseudocode. **R is the
-default**; the bundled R tools exchange plain CSV files so a model written in
-any language can be used with them.
-
-This skill is general. Domain skills (for example `rt-estimation`) already
-propagate the uncertainties specific to their method; use this skill around
-them: for inputs they take as fixed, for sensitivity to their assumptions,
-for downstream projections, and to compare models.
+default**; the bundled tools exchange plain CSV files, so a model or analysis
+written in any language can use them.
 
 ## Inputs
-- Required: the model or analysis (code, or a description of its equations)
-  and the outputs of interest (for example Rt today, cases in 4 weeks, peak
-  date, CFR, effect of an intervention).
-- Required: every parameter the model uses, with its value and source:
-  - from a fit to the data: the fit itself (posterior draws, bootstrap
-    draws, or estimates with a covariance matrix)
-  - from the literature or experts: estimate, interval, interval level, and
-    whether the estimate is a mean or median
-  - fixed by definition (population size, dates): say so
-- Optional: thresholds that matter for decisions (R = 1, bed capacity),
-  alternative model structures, and the assumptions the user worries about.
+- Required: the analysis (code, or a description of the estimator or model)
+  and the results that will be reported (estimates, projections,
+  comparisons, decisions).
+- Required: every input the analysis uses, with its value and source:
+  - estimated from the data: the fit (posterior or bootstrap draws, or
+    estimates with a covariance matrix)
+  - from the literature or experts: estimate, interval, interval level,
+    mean or median
+  - fixed by design or definition (population size, dates, case definition)
+- Optional: decision thresholds (R = 1, VE = 50%, capacity, willingness to
+  pay), alternative models or definitions, the assumptions the user worries
+  about.
 
 ## Tools and resources
-- `references/sources.md`: taxonomy of uncertainty (parameter, fitting,
-  stochastic, observation, structural, scenario, numerical, deep), a
-  checklist of typical assumptions in outbreak models, and the uncertainty
-  register template.
-- `references/propagation.md`: how to represent inputs as distributions,
-  keep correlations, combine fitted and external parameters, nested
-  (parameter and stochastic) uncertainty, prediction versus confidence
-  intervals, number of draws; pseudocode.
-- `references/sensitivity.md`: one-way and tornado, threshold, scenario and
-  multi-way analyses; global methods (Latin hypercube with PRCC, variance
-  shares, Morris, Sobol); structural uncertainty with alternative models,
-  ensembles and weights; when to report models separately.
-- `references/reporting.md`: what to report, wording, plots, and how to
-  check that intervals are calibrated.
+- `references/analysis_types.md`: for each type of analysis (descriptive,
+  regression/association, survival/severity, transmission, forecasts,
+  intervention effects, decision models, surveys, data processing), the main
+  sources of uncertainty, how to propagate them, and the usual sensitivity
+  analyses. **Start here.**
+- `references/sources.md`: taxonomy of uncertainty, a general checklist of
+  assumptions, and the uncertainty register template.
+- `references/propagation.md`: inputs as distributions, correlations, joint
+  propagation of fitted and external parameters, two-stage analyses,
+  bootstrap, missing data and Rubin's rules, clustering and survey weights,
+  nested (parameter and stochastic) uncertainty, prediction vs confidence
+  intervals, number of draws.
+- `references/sensitivity.md`: one-way/tornado, threshold, scenario,
+  multi-way and global methods; structural uncertainty with alternative
+  models and ensembles; quantitative bias analysis (E-values,
+  misclassification); typical sensitivity analyses by analysis type.
+- `references/reporting.md`: what to report, wording, plots, calibration.
 - `scripts/` (base R only):
-  - `params_from_ci.R`: turns reported estimates and intervals into
-    distributions (normal, lognormal, gamma, Weibull, beta, uniform, fixed),
-    checks they reproduce the reported values and flags those that cannot
-  - `sensitivity.R design | analyse | run`: draws parameter sets (Latin
-    hypercube or Monte Carlo, rank correlations, joint posterior draws kept
-    together) plus one-way rows; after the model has run on each row,
-    summarises outputs with intervals and P(output > threshold), partial rank
-    correlations, first-order variance shares, tornado table, plots, and
-    flags parameters whose plausible range changes the conclusion
-  - `combine_models.R`: compares draws from several model variants per date
-    or group, builds a weighted mixture, flags where the models' intervals
-    do not overlap or their conclusions differ
-  - `examples/projection_model.R`: a small model in the form `run` expects
-  - `tests/run_tests.R`: tests; run after changing any script
+  - `params_from_ci.R`: reported estimates and intervals → distributions
+    (normal, lognormal, gamma, Weibull, beta, uniform, fixed), checked
+    against the reported values
+  - `sensitivity.R design | analyse | run`: parameter sets (LHS or Monte
+    Carlo, rank correlations, joint draws) plus one-way rows → after the
+    model runs: output intervals, P(output > threshold), partial rank
+    correlations, variance shares, tornado, threshold flags
+  - `combine_models.R`: compares and mixes draws from alternative models;
+    flags disagreement in intervals or conclusions
+  - `bias_analysis.R evalue | misclass`: E-value for unmeasured confounding;
+    probabilistic bias analysis of a 2x2 table for exposure or outcome
+    misclassification
+  - `pool_imputations.R`: Rubin's rules for multiply imputed analyses, with
+    fraction of missing information
+  - `examples/projection_model.R`, `tests/run_tests.R`
 
 ## Instructions
-1. **Language.** Use R unless the user or project uses another language. For
-   a model in another language use the CSV route: `sensitivity.R design`
-   → run the model on each row of `design.csv` → write `outputs.csv` with a
-   `run` column → `sensitivity.R analyse`. Or implement the steps from the
-   pseudocode in `references/`.
-2. **Build the uncertainty register** (`references/sources.md`): one row per
-   source - every parameter, the fitting, the data issues, the model
-   structure and each key assumption - with its type, how big it might be,
-   and how it will be handled: *propagate*, *sensitivity analysis*,
-   *scenario*, or *state as a limitation*. Every row must end up in one of
-   these; nothing is silently ignored. Save it as `uncertainty_register.md`
-   or `.csv`.
-3. **Represent parameter inputs as distributions** (`references/propagation.md`):
-   - fitted parameters: use the joint draws (posterior, bootstrap) or the
-     multivariate normal from the estimate and covariance, on the scale the
-     fit used. Keep the parameters of one fit together, never sample them
-     independently.
-   - literature parameters: `params_from_ci.R`. Choose a family that
-     respects the support (positive: lognormal or gamma; proportion: beta).
-     If it reports a mismatch > 5%, try another family. Record the source.
-   - known correlations between inputs from different sources (for example
-     mean and SD of a delay): set them with `--corr`.
-   - a parameter with no information: do not invent a narrow distribution.
-     Use a wide one and say so, or treat it as a scenario (step 6).
-4. **Propagate fitting and input uncertainty together.** Each simulation
-   draws one parameter set, runs the whole chain (fit → derived quantities
-   → projection) with it, and keeps one draw of the output. If a downstream
-   fit uses an upstream estimate, redo it per draw or carry the upstream
-   draws into it; plugging in a point estimate makes intervals too narrow.
-   For projections, also include process noise and observation noise
-   (prediction interval), not just parameter uncertainty (confidence
-   interval), and say which the interval is. Use ≥ 1000 draws for reported
-   2.5% and 97.5% quantiles; check `mc_se_q975` in `output_summary.csv` is
-   small compared with the interval width.
-5. **Find which inputs matter** with `sensitivity.R` (Latin hypercube, PRCC,
-   variance shares, tornado). Report the 3-5 parameters that drive each
-   output. If an input contributes most of the variance and comes from
-   weak evidence, say that better data on it would help most.
-6. **Structural and assumption uncertainty** (`references/sensitivity.md`).
-   For each assumption in the register marked *sensitivity* or *scenario*:
-   - run the model with the alternative (another model structure, another
-     distribution family, another window, a changed reporting fraction,
-     with or without a given mechanism)
-   - compare with `combine_models.R` (same output, same dates)
-   - if all variants agree on the conclusion, report the main model and say
-     the result is robust to these assumptions
-   - if they disagree, report the variants side by side and explain the
-     condition under which each holds. Pool them (weighted mixture) only if
-     the variants are plausible alternatives of similar credibility; never
-     use a pooled interval to hide that the conclusion depends on an
-     assumption.
-   - threshold analysis: for a decision threshold, find how far an
-     assumption must move to change the conclusion, and say whether that is
-     plausible.
-7. **Check calibration** where possible (`references/reporting.md`): refit
-   on simulated data with known truth and check interval coverage, or
-   compare earlier projections with what happened.
-8. **Stop and tell the user** instead of reporting a single interval when:
-   - an input that drives the output has no defensible source
-   - model variants of similar credibility reach different conclusions
-   - the intervals are dominated by an assumption rather than by data (then
-     present scenarios, not a probability)
-   - the model fails or gives non-finite outputs for part of the plausible
-     parameter range
+1. **Language.** R unless the user or project uses another language. For an
+   analysis in another language use the CSV route (`sensitivity.R design`
+   → run the analysis on each row → `outputs.csv` → `sensitivity.R
+   analyse`) or implement the pseudocode in `references/`.
+2. **Identify the analysis type(s)** and read its section in
+   `references/analysis_types.md`. Several may apply (for example a
+   regression feeding a projection).
+3. **Build the uncertainty register** (`references/sources.md`): one row per
+   source - each input, the fitting, missing data, measurement and
+   classification, selection, confounding, model form, analytic choices,
+   key assumptions - with type, likely size and handling: *propagate*,
+   *sensitivity*, *scenario*, *bias analysis* or *limitation*. Nothing is
+   silently ignored. Save it as `uncertainty_register.md`.
+4. **Represent inputs as distributions** (`references/propagation.md`):
+   fitted parameters jointly (draws or multivariate normal on the fitting
+   scale); literature parameters with `params_from_ci.R` (family respecting
+   the support; mismatch ≤ 5%; record the source); known correlations with
+   `--corr`. An input with no information is a scenario or a wide range,
+   never an invented narrow distribution.
+5. **Propagate fitting, input and missing-data uncertainty together.** Each
+   draw uses one parameter set and carries it through every downstream step;
+   refit downstream steps per draw where they depend on upstream estimates.
+   Missing data: multiple imputation pooled with `pool_imputations.R`, or
+   impute within each draw. Clustered or weighted data: cluster bootstrap,
+   robust or design-based standard errors. Projections: add process and
+   observation noise (prediction interval) and say which interval is shown.
+   Use ≥ 1000 draws for reported 95% intervals and check the Monte Carlo
+   error.
+6. **Find which inputs matter** (`sensitivity.R`): report the few inputs
+   that drive each result; say where better data would help most.
+7. **Structural, analytic and assumption uncertainty**
+   (`references/sensitivity.md`): for each register row marked
+   *sensitivity*, *scenario* or *bias analysis*, rerun with the alternative
+   (model structure, covariate set, definition, exclusion, distribution,
+   window, prior) or apply the bias analysis (`bias_analysis.R`). Compare
+   (`combine_models.R` for draws, a table otherwise). If all variants agree,
+   say the conclusion is robust to them; if they disagree, report them side
+   by side with the conditions under which each holds, and pool only
+   plausible alternatives of similar credibility, never to hide the
+   dependence. For decision thresholds, report how far an assumption must
+   move to change the conclusion.
+8. **Check calibration** where possible (simulation recovery, predictive
+   checks, past forecasts) (`references/reporting.md`).
+9. **Stop and tell the user** instead of reporting a single interval when an
+   input that drives the result has no defensible source, plausible models
+   reach different conclusions, the result is dominated by an assumption
+   rather than data (present scenarios, not a probability), or the analysis
+   fails for part of the plausible input range.
+10. **Hand over** the register and sensitivity results to the
+    `human-review-report` skill if a review file is produced.
 
 ## Outputs
 Save in the user's output folder (never in the skill folder):
-- `uncertainty_register.md` (or `.csv`): every source, type, size and how
-  it was handled.
-- `params_fitted.csv`: the distributions used, with sources and mismatch.
-- `design.csv`, `outputs.csv`, `output_summary.csv` (median, 50% and 95%
-  intervals, P(output > threshold), Monte Carlo error),
-  `sensitivity_indices.csv`, `tornado.csv`, `sensitivity_<output>.png`.
-- `model_summaries.csv`, `model_disagreement.csv` for structural
-  alternatives.
+- `uncertainty_register.md`: every source, type, size, handling and result.
+- `params_fitted.csv`, `design.csv`, `outputs.csv`, `output_summary.csv`,
+  `sensitivity_indices.csv`, `tornado.csv`, `sensitivity_<output>.png` when
+  inputs are propagated by simulation.
+- `model_summaries.csv`, `model_disagreement.csv`, bias-analysis and pooled
+  results where used.
 - A short text: the result with its interval; what the interval includes
-  and what it does not; the main drivers; which assumptions the conclusion
-  is and is not robust to.
+  and does not; the main drivers; which assumptions the conclusion is and is
+  not robust to.
 
 ## Success criteria
-- Every row of the register is propagated, analysed for sensitivity, or
-  listed as a limitation.
-- No output that depends on an uncertain fitted or literature parameter
-  is computed from point estimates only.
-- Parameters from the same fit are drawn jointly; fitted distributions
-  reproduce the reported intervals (mismatch ≤ 5%) or the deviation is
-  explained.
-- At least one structural alternative or key assumption is varied, and the
-  report says whether the conclusion changes.
-- The reported interval is labelled (credible, confidence, prediction) and
-  its Monte Carlo error is small compared with its width.
+- Every register row is propagated, analysed for sensitivity or bias, run
+  as a scenario, or listed as a limitation.
+- No reported result that depends on an uncertain fitted, literature or
+  imputed input is computed from point estimates only.
+- Parameters from the same fit are drawn jointly; literature distributions
+  reproduce the reported intervals or the deviation is explained.
+- At least one structural or analytic alternative and, for observational
+  associations, unmeasured confounding are examined, and the report says
+  whether the conclusion changes.
+- Each interval is labelled (credible, confidence, prediction, uncertainty)
+  and its Monte Carlo error is small compared with its width.
 
 ## Limitations and human review
-- Distributions for literature parameters assume the reported interval is
-  well calibrated and applies to this outbreak; transferability is itself an
-  assumption.
-- PRCC assumes monotone relationships; variance shares from binning are
-  approximate. Use full Sobol indices if interactions are suspected.
-- Model weights in a mixture are a judgement. Equal weights are not neutral.
-- Unknown unknowns (deep uncertainty) cannot be quantified. A person must
-  judge whether the set of scenarios and model variants is wide enough, and
-  whether the assumptions marked as limitations are acceptable for the
-  decision at hand.
+- Literature distributions assume the reported interval is calibrated and
+  transferable to this setting; that is itself an assumption.
+- PRCC assumes monotone relationships; binned variance shares are
+  approximate; E-values and simple bias models are bounds and scenarios,
+  not corrections.
+- Model weights in a mixture are a judgement; equal weights are not neutral.
+- Unknown unknowns cannot be quantified. A person must judge whether the
+  alternatives considered are wide enough and whether the limitations are
+  acceptable for the decision.

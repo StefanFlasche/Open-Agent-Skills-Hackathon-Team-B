@@ -133,5 +133,55 @@ writeLines(filled[!grepl("Diagnostics|Closed-form", filled)], f)
 r <- rs("check_review.R", c("--review", f))
 check("missing section detected", r$status != 0 && grepl("missing section: diagnostics", r$out))
 
+## 6. proportion
+set.seed(4)
+pd <- data.frame(age = rep(c("young", "old"), c(300, 200)), res = c(ifelse(runif(300) < 0.1, "pos", "neg"), ifelse(runif(200) < 0.4, "pos", "neg")))
+pf <- wcsv(pd, "prop.csv")
+r <- rs("crude_checks.R", c("proportion", "--input", pf, "--outcome-col", "res", "--positive-values", "pos", "--by", "age",
+                            "--compare-value", "0.25", "--out-dir", file.path(tmp, "pr")))
+pr <- read.csv(file.path(tmp, "pr", "crude_proportion.csv"))
+check("proportion overall and strata", r$status == 0 && nrow(pr) == 3 && abs(pr$proportion[1] - mean(pd$res == "pos")) < 1e-9)
+check("standardised estimate inside stratum range accepted", grepl("it DOES", r$out))
+r <- rs("crude_checks.R", c("proportion", "--input", pf, "--outcome-col", "res", "--positive-values", "pos", "--by", "age",
+                            "--compare-value", "0.8", "--out-dir", file.path(tmp, "pr2")))
+check("estimate outside every stratum flagged", grepl("DOES NOT", r$out) && grepl("outside the range of every stratum", r$out))
+r <- rs("crude_checks.R", c("proportion", "--input", pf, "--outcome-col", "res", "--positive-values", "pos",
+                            "--weight-col", "age", "--out-dir", file.path(tmp, "pr3")))
+check("non-numeric weights rejected", r$status != 0)
+
+## 7. association with confounding by stratum
+set.seed(5)
+n <- 4000; s <- rbinom(n, 1, 0.5); e <- rbinom(n, 1, ifelse(s == 1, 0.7, 0.2)); y <- rbinom(n, 1, plogis(-2 + 1.5 * s + 0 * e))
+ad <- wcsv(data.frame(e = ifelse(e == 1, "yes", "no"), y = y, s = s), "assoc.csv")
+r <- rs("crude_checks.R", c("association", "--input", ad, "--exposure-col", "e", "--exposed-values", "yes", "--outcome-col", "y",
+                            "--positive-values", "1", "--strata", "s", "--compare-value", "1.02", "--out-dir", file.path(tmp, "as")))
+as <- read.csv(file.path(tmp, "as", "crude_association.csv"))
+check("crude OR confounded, MH near null", as$est[1] > 1.5 && abs(log(as$est[nrow(as)])) < 0.2)
+check("confounding by stratum reported", grepl("confounding by this variable matters", r$out))
+check("model estimate consistent with MH", grepl("within the crude/stratified interval", r$out))
+r <- rs("crude_checks.R", c("association", "--input", ad, "--exposure-col", "e", "--exposed-values", "yes", "--outcome-col", "y",
+                            "--positive-values", "1", "--compare-value", "0.4", "--out-dir", file.path(tmp, "as2")))
+check("reversed direction flagged", grepl("reverses the direction", r$out))
+tt <- c(a = 30, b = 20, c = 70, d = 80)
+rr_true <- (30 / 100) / (20 / 100)
+r <- rs("crude_checks.R", c("association", "--input", wcsv(data.frame(e = rep(c("x", "u", "x", "u"), tt), y = rep(c(1, 1, 0, 0), tt)), "rr.csv"),
+                            "--exposure-col", "e", "--exposed-values", "x", "--outcome-col", "y", "--positive-values", "1",
+                            "--measure", "RR", "--out-dir", file.path(tmp, "rr")))
+check("crude RR correct", abs(read.csv(file.path(tmp, "rr", "crude_association.csv"))$est[1] - rr_true) < 1e-9)
+
+## 8. projection envelope
+pdat <- data.frame(date = as.Date("2026-01-01") + 0:27, n = round(100 * 1.05^(0:27)))
+pin <- wcsv(pdat, "proj_in.csv")
+fut <- as.Date("2026-01-29") + 0:27
+ok_model <- wcsv(data.frame(date = fut, median = 100 * 1.05^(28:55)), "proj_ok.csv")
+r <- rs("crude_checks.R", c("projection", "--input", pin, "--date-col", "date", "--count-col", "n", "--exclude-last", "0",
+                            "--compare", ok_model, "--out-dir", file.path(tmp, "pj")))
+pj <- read.csv(file.path(tmp, "pj", "crude_projection.csv"))
+check("continued growth inside envelope", r$status == 0 && all(pj$agreement == "within naive envelope"))
+hot <- wcsv(data.frame(date = fut, median = 100 * 1.15^(28:55)), "proj_hot.csv")
+r <- rs("crude_checks.R", c("projection", "--input", pin, "--date-col", "date", "--count-col", "n", "--exclude-last", "0",
+                            "--compare", hot, "--out-dir", file.path(tmp, "pj2")))
+check("accelerating projection flagged", grepl("ABOVE", r$out) && grepl("name the mechanism", r$out))
+
 cat(sprintf("\n%d passed, %d failed\n", pass, failn))
 quit(status = if (failn) 1 else 0)

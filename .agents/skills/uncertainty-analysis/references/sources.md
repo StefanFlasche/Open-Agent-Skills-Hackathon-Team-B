@@ -4,10 +4,13 @@
 
 | Type | What it is | Example in outbreak modelling | Default handling |
 |---|---|---|---|
-| Parameter input | Values taken from outside the data being analysed | GI from another outbreak, IFR from literature, vaccine efficacy | Distribution from reported interval; propagate |
-| Statistical fitting | Uncertainty of estimates fitted to the data | Delay parameters, Rt, growth rate, regression coefficients | Joint posterior or bootstrap draws, or MVN with covariance; propagate |
+| Parameter input | Values taken from outside the data being analysed | GI from another outbreak, IFR from literature, test sensitivity, unit costs | Distribution from reported interval; propagate |
+| Statistical fitting | Uncertainty of estimates fitted to the data | Regression coefficients, proportions, delay parameters, Rt | Joint posterior or bootstrap draws, or MVN with covariance; propagate |
+| Missing data | Values not observed | Missing onset dates, covariates, outcomes | Multiple imputation (Rubin's rules) or per-draw imputation; sensitivity to the missingness assumption |
+| Bias (systematic error) | Confounding, selection, misclassification | Unmeasured confounders in VE, test-seeking behaviour, imperfect tests | Quantitative bias analysis (E-value, misclassification); sensitivity |
+| Analytic choices | Decisions by the analyst | Covariate set, exclusions, definitions, windows, deduplication rules | Pre-specify; rerun with alternatives |
 | Stochastic (process) | Chance in transmission itself | Small outbreaks, superspreading, extinction | Stochastic simulation; overdispersion in likelihood; prediction intervals |
-| Observation | How data are generated from the epidemic | Under-reporting, reporting delays, test sensitivity, misclassification, duplicates | Observation model in the fit; nowcasting; weights; sensitivity |
+| Observation | How the data are generated from the process studied | Under-reporting, reporting delays, test sensitivity, misclassification, duplicates | Observation model in the fit; nowcasting; weights; sensitivity |
 | Structural | The form of the model | SIR vs SEIR, homogeneous vs age-structured mixing, constant vs time-varying R, delay family | Alternative models; compare; report separately or ensemble |
 | Assumption / scenario | Choices about the world not informed by data | Future contact rates, intervention uptake, importations, seasonality | Scenarios; threshold analysis |
 | Numerical | Computation | Monte Carlo error, MCMC non-convergence, discretisation, optimiser local optima | Enough draws; diagnostics; multiple starts |
@@ -17,7 +20,28 @@ Aleatory (chance) and epistemic (lack of knowledge) uncertainty behave
 differently: more data reduces epistemic uncertainty but not process noise.
 For a projection both matter; for an estimate of a parameter only epistemic.
 
-## Checklist of assumptions to consider
+## General checklist (any analysis)
+
+Data
+- source, population covered, selection into the data
+- definitions (case, exposure, outcome) and their changes over time
+- measurement and classification error; test accuracy
+- missing values, duplicates, linkage, imputation
+- denominators
+
+Estimation
+- independence of observations (clustering, repeated measures)
+- model form, covariates, functional form, interactions
+- distributional assumptions; overdispersion
+- priors; small-sample behaviour; multiple comparisons
+
+Inference
+- confounding (measured and unmeasured), effect modification
+- external validity: does the result transfer to the population and time
+  it will be applied to
+- extrapolation beyond the data (future, other groups)
+
+## Checklist for outbreak and transmission models
 
 Data and observation
 - case definition and its changes; ascertainment (fraction of infections

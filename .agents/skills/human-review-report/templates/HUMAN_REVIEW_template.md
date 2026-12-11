@@ -7,6 +7,7 @@ it might not.
 
 ## 1. Question and headline result
 - Question: <what was asked, in one sentence>
+- Type of analysis: <descriptive / association / severity / transmission / projection / intervention / decision model / data processing>
 - Headline result: <value, interval, date it refers to, P(threshold)>
 - Method: <model / estimator, software, version of the skill or script>
 - Data: <source file, extract date, rows used, rows excluded and why>
@@ -15,17 +16,18 @@ it might not.
 | Check | Result | Consequence |
 |---|---|---|
 | Records used / excluded | <n used, n excluded, reasons> | <...> |
-| Completeness of recent data | <e.g. last 13 days < 80% reported> | <estimates after date X not reported> |
+| Completeness | <e.g. recent data incomplete, outcomes pending, response rate> | <which results are not supported> |
 | Duplicates, missing key fields | <...> | <...> |
-| Changes in case definition, testing, reporting | <...> | <...> |
-| Enough data for the method | <cases per window, events, pairs> | <...> |
+| Changes in definitions or data collection | <...> | <...> |
+| Enough data for the method | <events, events per variable, cases per window, cell sizes> | <...> |
 
 ## 3. Crude cross-check
 Why the rigorous answer is qualitatively right, shown with arithmetic a
 reviewer can redo by hand.
 
-Argument: <the simple reasoning, e.g. "cases doubled every N days; with a
-generation interval of G days any plausible R must lie between 1 + rG and
+Argument: <the simple reasoning, e.g. "the crude 2x2 odds ratio is X and
+stratifying by the main confounder gives Y, so an adjusted estimate near Y is
+expected", or "cases doubled every N days, so R must lie between 1 + rG and
 exp(rG)">.
 
 | Period / quantity | Crude data | Crude result (range) | Model result | Agreement |
@@ -36,8 +38,8 @@ Conclusion: <does the crude check support the direction and approximate size
 of the model result? If not, why do they differ, and which should be
 trusted?>
 
-Known biases of the crude check: <e.g. ignores reporting delay, weekly
-ratio lags R, naive CFR biased low while outcomes are pending>.
+Known biases of the crude check: <e.g. ignores confounders not stratified,
+ignores weights, lags the model, biased low while outcomes are pending>.
 
 ## 4. Key assumptions and parameter choices
 | # | Assumption or parameter | Value used | Source / evidence | Alternatives considered | Effect if wrong | Tested? |
@@ -52,9 +54,9 @@ Only those that apply to the method used.
 
 | Diagnostic | Threshold | Result | Pass? |
 |---|---|---|---|
-| Convergence (R-hat, ESS, divergences, or optimiser codes, multiple starts) | R-hat < 1.01, ESS > 400 | <...> | <...> |
+| Convergence (R-hat, ESS, divergences, or optimiser codes, multiple starts; n/a for closed-form or descriptive) | R-hat < 1.01, ESS > 400 | <...> | <...> |
 | Parameter correlation / identifiability | abs(r) < 0.8, condition number < 1000 | <...> | <...> |
-| Fit to data (posterior predictive / residuals) | ~95% inside 95% PI, no long runs | <...> | <...> |
+| Fit to data (residuals, influence, predictive checks, calibration) | no pattern; ~95% inside 95% PI | <...> | <...> |
 | Overdispersion | <...> | <...> | <...> |
 | Method validation (simulation recovery, coverage) | coverage >= 85% | <...> | <...> |
 | Monte Carlo error | small vs interval width | <...> | <...> |
